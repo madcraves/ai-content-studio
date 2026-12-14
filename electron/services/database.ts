@@ -630,6 +630,65 @@ export class Database {
   // Database shutdown
   // --------------------------------------------------
 
+  // Agentic AI topic pipeline persistence.
+  saveAgentTopics(siteId: number, topics: any[]): any[] {
+    const insert = this.db.prepare(`
+      INSERT INTO agent_topics (
+        site_id, title, rationale, search_intent, primary_keyword,
+        secondary_keywords, priority_score, competition_signal, research_notes, sources, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'suggested')
+    `);
+    const save = this.db.transaction((items: any[]) => items.map((topic) => {
+      const result = insert.run(
+        siteId,
+        String(topic.title || "").slice(0, 240),
+        String(topic.rationale || ""),
+        String(topic.searchIntent || ""),
+        String(topic.primaryKeyword || ""),
+        JSON.stringify(Array.isArray(topic.secondaryKeywords) ? topic.secondaryKeywords.slice(0, 4) : []),
+        Math.max(0, Math.min(100, Number(topic.priorityScore) || 0)),
+        String(topic.competitionSignal || ""),
+        String(topic.researchNotes || ""),
+        JSON.stringify(Array.isArray(topic.sources) ? topic.sources : [])
+      );
+      return Number(result.lastInsertRowid);
+    }));
+    return save(topics).map((id) => this.getAgentTopic(id));
+  }
+
+  listAgentTopics(siteId?: number): any[] {
+    const rows = siteId
+      ? this.db.prepare("SELECT * FROM agent_topics WHERE site_id = ? ORDER BY priority_score DESC, id DESC").all(siteId)
+      : this.db.prepare("SELECT * FROM agent_topics ORDER BY priority_score DESC, id DESC").all();
+    return (rows as any[]).map((row) => ({
+      ...row,
+      secondary_keywords: this.safeJsonArray(row.secondary_keywords),
+      sources: this.safeJsonArray(row.sources),
+    }));
+  }
+
+  getAgentTopic(id: number): any {
+    const row: any = this.db.prepare("SELECT * FROM agent_topics WHERE id = ?").get(id);
+    if (!row) return null;
+    return { ...row, secondary_keywords: this.safeJsonArray(row.secondary_keywords), sources: this.safeJsonArray(row.sources) };
+  }
+
+  updateAgentTopic(id: number, status: string, articleId?: number): any {
+    const allowed = ["suggested", "approved", "writing", "draft_ready", "rejected", "failed"];
+    if (!allowed.includes(status)) throw new Error("Invalid topic pipeline status.");
+    this.db.prepare("UPDATE agent_topics SET status = ?, article_id = COALESCE(?, article_id) WHERE id = ?").run(status, articleId || null, id);
+    return this.getAgentTopic(id);
+  }
+
+  private safeJsonArray(value: any): any[] {
+    try {
+      const parsed = JSON.parse(String(value || "[]"));
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
   close(): void {
     if (this.db.open) {
       this.db.close();
