@@ -12,6 +12,7 @@ import fs from "node:fs";
 
 import { Database } from "./services/database";
 import { runParallelGeneration, runMultiAgentGeneration, reviseArticleWithAI } from "./services/generation";
+import { researchBlogTopics } from "./services/agentic";
 
 import {
   publishDraft,
@@ -633,6 +634,35 @@ ipcMain.handle("providers:list", () => {
 // --------------------------------------------------
 // ARTICLES
 // --------------------------------------------------
+
+// Agentic AI research and persisted topic pipeline.
+ipcMain.handle("agentic:research", async (_event, input) => {
+  requireValidLicense();
+  const siteId = Number(input?.siteId);
+  if (!Number.isInteger(siteId) || siteId <= 0) throw new Error("Choose a connected website first.");
+  const site = db.getSite(siteId);
+  if (!site) throw new Error("Selected website was not found.");
+  const providerId = String(input?.providerId || "");
+  const provider = getBuiltinProviders().find((item: any) => String(item.id) === providerId && item.enabled !== false && Boolean(item.apiKey?.trim()));
+  if (!provider) throw new Error("Choose an enabled AI provider with a saved API key.");
+  const result = await researchBlogTopics({ siteUrl: site.url, siteName: site.name, niche: String(input?.niche || ""), audience: String(input?.audience || ""), provider });
+  const topics = db.saveAgentTopics(siteId, result.topics);
+  return { ok: true, topics, sources: result.sources, researchedAt: new Date().toISOString() };
+});
+
+ipcMain.handle("agentic:topics:list", (_event, siteId) => {
+  requireValidLicense();
+  const id = siteId ? Number(siteId) : undefined;
+  if (id !== undefined && (!Number.isInteger(id) || id <= 0)) throw new Error("Invalid website selection.");
+  return db.listAgentTopics(id);
+});
+
+ipcMain.handle("agentic:topic:update", (_event, input) => {
+  requireValidLicense();
+  const id = Number(input?.id);
+  if (!Number.isInteger(id) || id <= 0) throw new Error("Invalid topic selection.");
+  return db.updateAgentTopic(id, String(input?.status || ""));
+});
 
 ipcMain.handle("articles:list", () => {
   requireValidLicense();
