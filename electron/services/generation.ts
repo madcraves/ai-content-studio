@@ -780,7 +780,7 @@ export async function runStructuredAgentPrompt(prompt: string, provider: AIProvi
     if (providerId === "groq") endpoint = "https://api.groq.com/openai/v1/chat/completions";
     else if (providerId === "openrouter") endpoint = "https://openrouter.ai/api/v1/chat/completions";
     else if (providerId === "openai-compatible" && provider.baseUrl) {
-      const base = provider.baseUrl.trim().replace(/\\/+$/, "");
+      const base = provider.baseUrl.trim().replace(/\/+$/, "");
       endpoint = base.endsWith("/chat/completions") ? base : `${base}/chat/completions`;
     } else throw new Error(`Unsupported AI provider: ${providerId}`);
     const headers: Record<string, string> = { Authorization: `Bearer ${provider.apiKey}`, "Content-Type": "application/json" };
