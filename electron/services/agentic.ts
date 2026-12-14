@@ -8,7 +8,7 @@ function decodeHtml(value: string): string {
 }
 
 function stripTags(value: string): string {
-  return decodeHtml(value.replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ")).trim();
+  return decodeHtml(value.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).trim();
 }
 
 async function searchWeb(query: string): Promise<ResearchSource[]> {
@@ -22,13 +22,13 @@ async function searchWeb(query: string): Promise<ResearchSource[]> {
   const results: ResearchSource[] = [];
   const blocks = html.split(/<div[^>]+class="[^"]*result[^"]*"/i).slice(1);
   for (const block of blocks) {
-    const link = block.match(/<a[^>]+class="[^"]*result__a[^"]*"[^>]+href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>/i);
+    const link = block.match(/<a[^>]+class="[^"]*result__a[^"]*"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
     if (!link) continue;
     let resultUrl = decodeHtml(link[1]);
     const uddg = resultUrl.match(/[?&]uddg=([^&]+)/);
     if (uddg) { try { resultUrl = decodeURIComponent(uddg[1]); } catch { /* keep original */ } }
-    if (!/^https?:\\/\\//i.test(resultUrl) || /duckduckgo\\.com/i.test(resultUrl)) continue;
-    const snippetMatch = block.match(/class="[^"]*result__snippet[^"]*"[^>]*>([\\s\\S]*?)<\\/[^>]+>/i);
+    if (!/^https?:\/\//i.test(resultUrl) || /duckduckgo\.com/i.test(resultUrl)) continue;
+    const snippetMatch = block.match(/class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/[^>]+>/i);
     results.push({
       title: stripTags(link[2]).slice(0, 240),
       url: resultUrl,
@@ -47,7 +47,7 @@ function parseJsonObject(text: string): any {
   let depth = 0, quoted = false, escaped = false;
   for (let i = start; i < cleaned.length; i++) {
     const ch = cleaned[i];
-    if (quoted) { if (escaped) escaped = false; else if (ch === "\\\\") escaped = true; else if (ch === '"') quoted = false; continue; }
+    if (quoted) { if (escaped) escaped = false; else if (ch === "\\") escaped = true; else if (ch === '"') quoted = false; continue; }
     if (ch === '"') quoted = true;
     else if (ch === "{") depth++;
     else if (ch === "}" && --depth === 0) return JSON.parse(cleaned.slice(start, i + 1));
@@ -59,7 +59,7 @@ export async function researchBlogTopics(input: {
   siteUrl: string; siteName: string; niche: string; audience: string; provider: AIProvider;
 }): Promise<{ topics: any[]; sources: ResearchSource[]; siteContext: string }> {
   const normalizedUrl = String(input.siteUrl || "").trim();
-  if (!/^https?:\\/\\//i.test(normalizedUrl)) throw new Error("Choose a connected website with a valid URL.");
+  if (!/^https?:\/\//i.test(normalizedUrl)) throw new Error("Choose a connected website with a valid URL.");
   const niche = String(input.niche || "").trim();
   if (niche.length < 3) throw new Error("Enter the website niche or main services so the research agent knows what to investigate.");
 
@@ -68,10 +68,10 @@ export async function researchBlogTopics(input: {
     const response = await fetch(normalizedUrl, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MadCravesContentResearch/1.0)" }, signal: AbortSignal.timeout(12000) });
     if (response.ok) {
       const html = (await response.text()).slice(0, 500000);
-      const title = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] || "";
+      const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "";
       const description = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)/i)?.[1] || "";
-      const headings = [...html.matchAll(/<h[1-3][^>]*>([\\s\\S]*?)<\\/h[1-3]>/gi)].slice(0, 20).map((m) => stripTags(m[1]));
-      siteContext = [`Website title: ${stripTags(title)}`, `Meta description: ${decodeHtml(description)}`, `Existing page headings: ${headings.join(" | ")}`].join("\\n");
+      const headings = [...html.matchAll(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/gi)].slice(0, 20).map((m) => stripTags(m[1]));
+      siteContext = [`Website title: ${stripTags(title)}`, `Meta description: ${decodeHtml(description)}`, `Existing page headings: ${headings.join(" | ")}`].join("\n");
     }
   } catch (error: any) {
     siteContext = "Website homepage could not be fetched directly: " + String(error?.message || error);
