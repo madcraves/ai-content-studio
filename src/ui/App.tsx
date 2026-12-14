@@ -8,6 +8,7 @@ type Page =
   | "Dashboard"
   | "AI Article Generator"
   | "Article Library"
+  | "Agentic AI"
   | "SEO"
   | "Content Scheduler"
   | "Websites"
@@ -45,6 +46,7 @@ const NAVIGATION: Page[] = [
   "Dashboard",
   "AI Article Generator",
   "Article Library",
+  "Agentic AI",
   "SEO",
   "Content Scheduler",
   "Websites",
@@ -1050,6 +1052,7 @@ function App() {
               {item === "Dashboard" && "▦"}
               {item === "AI Article Generator" && "✦"}
               {item === "Article Library" && "▤"}
+              {item === "Agentic AI" && "✧"}
               {item === "SEO" && "✧"}
               {item === "Content Scheduler" && "◷"}
               {item === "Websites" && "◎"}
