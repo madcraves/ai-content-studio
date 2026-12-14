@@ -114,6 +114,27 @@ export class Database {
         created_at TEXT DEFAULT CURRENT_TIMESTAMP
       );
 
+
+      CREATE TABLE IF NOT EXISTS agent_topics (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        site_id INTEGER,
+        title TEXT NOT NULL,
+        rationale TEXT DEFAULT '',
+        search_intent TEXT DEFAULT '',
+        primary_keyword TEXT DEFAULT '',
+        secondary_keywords TEXT DEFAULT '[]',
+        priority_score INTEGER DEFAULT 0,
+        competition_signal TEXT DEFAULT '',
+        research_notes TEXT DEFAULT '',
+        sources TEXT DEFAULT '[]',
+        status TEXT DEFAULT 'suggested',
+        article_id INTEGER,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE SET NULL,
+        FOREIGN KEY (article_id) REFERENCES articles(id) ON DELETE SET NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_agent_topics_status ON agent_topics(status);
+
       CREATE INDEX IF NOT EXISTS idx_articles_job_id
       ON articles(job_id);
 
