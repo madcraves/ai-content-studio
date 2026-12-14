@@ -48,6 +48,11 @@ contextBridge.exposeInMainWorld("studio", {
   getArticleImage: (articleId: number) => ipcRenderer.invoke("images:get", articleId),
 
   // Articles
+  // Agentic AI research and topic pipeline
+  researchBlogTopics: (input: any) => ipcRenderer.invoke("agentic:research", input),
+  listAgentTopics: (siteId?: number | string) => ipcRenderer.invoke("agentic:topics:list", siteId),
+  updateAgentTopic: (input: any) => ipcRenderer.invoke("agentic:topic:update", input),
+
   listArticles: () =>
     ipcRenderer.invoke("articles:list"),
 
