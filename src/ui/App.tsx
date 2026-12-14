@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import "./styles.css";
+import AgenticWorkspace from "./AgenticWorkspace";
 
 const studio = window.studio as any;
 
@@ -1676,6 +1677,15 @@ function App() {
           )}
 
           {/* SEO WORKSPACE */}
+          {page === "Agentic AI" && (
+            <AgenticWorkspace
+              sites={sites}
+              providers={providers}
+              onRefresh={() => loadData(true)}
+              notify={notify}
+            />
+          )}
+
           {page === "SEO" && (
             <section className="seo-workspace">
               <div className="section-toolbar">
