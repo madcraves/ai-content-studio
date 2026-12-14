@@ -661,7 +661,7 @@ ipcMain.handle("agentic:topic:update", (_event, input) => {
   requireValidLicense();
   const id = Number(input?.id);
   if (!Number.isInteger(id) || id <= 0) throw new Error("Invalid topic selection.");
-  return db.updateAgentTopic(id, String(input?.status || ""));
+  return db.updateAgentTopic(id, String(input?.status || ""), input?.articleId ? Number(input.articleId) : undefined);
 });
 
 ipcMain.handle("articles:list", () => {
