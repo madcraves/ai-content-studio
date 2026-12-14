@@ -405,3 +405,49 @@ button:disabled{cursor:not-allowed;opacity:.58}
 .seo-current-details{padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);overflow-wrap:anywhere}
 .seo-current-details p{margin:8px 0;font-size:12px;line-height:1.6}
 .seo-workspace-note{font-size:12px;color:var(--muted)}
+
+
+/* Agentic AI research workspace */
+.agentic-workspace{display:flex;flex-direction:column;gap:17px}
+.agentic-hero{min-height:155px;padding:27px 31px}
+.agentic-hero h1{font-size:23px}
+.agentic-hero-mark{position:relative;z-index:1;width:82px;height:82px;display:grid;place-items:center;border:1px solid #ffffff55;border-radius:24px;color:#fff;background:#ffffff17;font-size:38px;box-shadow:0 0 0 14px #ffffff0c}
+.agentic-selected-site{margin:13px 0 0;color:#858ba1;font-size:10px}
+.agentic-selected-site strong{color:#5140b9}
+.agentic-research-actions{margin-top:18px;padding-top:16px;border-top:1px solid #eff0f5}
+.agentic-topic-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.agentic-topic-card{min-width:0;padding:17px;border:1px solid #e8eaf2;border-radius:13px;background:#fff}
+.agentic-topic-topline{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-bottom:12px}
+.agentic-topic-intent{color:#898ea2;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.agentic-topic-status{padding:5px 8px;border:1px solid #e6e1fb;border-radius:30px;color:#6252c4;background:#f6f4ff;font-size:9px;font-weight:800;text-transform:capitalize}
+.agentic-topic-status.status-draft_ready{border-color:#d6f0e3;color:#16865e;background:#edfaf3}
+.agentic-topic-status.status-writing{border-color:#f3e7c7;color:#98731c;background:#fff9e9}
+.agentic-topic-status.status-failed,.agentic-topic-status.status-rejected{border-color:#f2d9de;color:#bd4857;background:#fff2f3}
+.agentic-topic-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.agentic-topic-heading h4{margin:0;color:#292c43;font:800 13px Manrope,sans-serif;line-height:1.5}
+.agentic-topic-heading p{margin:6px 0 0;color:#7f8499;font-size:10px;line-height:1.65}
+.agentic-score{flex:0 0 57px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:57px;border:1px solid #e8e4fb;border-radius:12px;background:#f8f7ff}
+.agentic-score strong{color:#5745c5;font:800 19px Manrope,sans-serif}
+.agentic-score span{color:#858ba1;font-size:8px;text-align:center;line-height:1.25}
+.agentic-topic-keywords{display:grid;grid-template-columns:1fr;gap:9px;margin-top:13px;padding:12px;border-radius:9px;background:#fafaff}
+.agentic-topic-keywords div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.agentic-topic-keywords small,.agentic-topic-research>strong,.agentic-sources>strong{color:#8b90a3;font-size:9px;font-weight:700}
+.agentic-topic-keywords strong{color:#48415f;font-size:10px}
+.agentic-topic-keywords span{color:#73788d;font-size:9px;line-height:1.6}
+.agentic-topic-research{margin-top:12px}
+.agentic-topic-research p{margin:5px 0;color:#73788d;font-size:10px;line-height:1.65}
+.agentic-topic-research small{color:#8b90a3;font-size:9px}
+.agentic-sources{display:flex;flex-direction:column;gap:6px;margin-top:11px;padding-top:10px;border-top:1px solid #eff0f5}
+.agentic-sources a{overflow:hidden;color:#5b4bc1;font-size:9px;text-decoration:none;text-overflow:ellipsis;white-space:nowrap}
+.agentic-sources a:hover{text-decoration:underline}
+.agentic-topic-actions{margin-top:13px;padding-top:12px;border-top:1px solid #eff0f5}
+.agentic-topic-actions .primary-button,.agentic-topic-actions .secondary-button,.agentic-topic-actions .danger-button{min-height:34px;padding:8px 10px;font-size:9px}
+.agentic-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:37px 15px;color:#969bad;text-align:center}
+.agentic-empty>div{color:#7564dc;font-size:28px}
+.agentic-empty strong{color:#44485f;font-size:12px}
+.agentic-empty span{font-size:10px}
+.agentic-process-note{display:flex;flex-direction:column;gap:6px;padding:15px 17px;border:1px solid #e8eaf2;border-radius:12px;background:#fafaff}
+.agentic-process-note strong{color:#484b63;font-size:10px}
+.agentic-process-note span{color:#858ba1;font-size:10px;line-height:1.65}
+@media(max-width:1050px){.agentic-topic-list{grid-template-columns:1fr}}
+@media(max-width:700px){.agentic-hero{align-items:flex-start}.agentic-hero-mark{display:none}.agentic-research-actions{align-items:stretch;flex-direction:column}.agentic-research-actions button{width:100%}}
