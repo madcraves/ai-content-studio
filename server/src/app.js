@@ -121,9 +121,9 @@ document.getElementById("check-form").addEventListener("submit", async (event) =
       credentials: "same-origin"
     });
     const database = await databaseResponse.json();
-    result.textContent = "Supabase Auth: CONNECTED\nPostgreSQL: " + (database.status || "unknown") +
-      (database.migrations_applied !== undefined ? "\nMigrations applied: " + database.migrations_applied : "") +
-      (database.error ? "\nDetails: " + database.error : "");
+    result.textContent = "Supabase Auth: CONNECTED\\nPostgreSQL: " + (database.status || "unknown") +
+      (database.migrations_applied !== undefined ? "\\nMigrations applied: " + database.migrations_applied : "") +
+      (database.error ? "\\nDetails: " + database.error : "");
   } catch {
     result.textContent = "Could not reach the API. Check deployment and try again.";
   } finally {
