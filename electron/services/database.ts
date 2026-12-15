@@ -37,6 +37,36 @@ export class Database {
     }
 
     this.initialize();
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS social_clients (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+        category TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS social_drafts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id INTEGER NOT NULL,
+        caption TEXT NOT NULL,
+        channels TEXT NOT NULL DEFAULT '[]',
+        status TEXT NOT NULL DEFAULT 'draft',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (client_id) REFERENCES social_clients(id) ON DELETE CASCADE
+      );
+      CREATE INDEX IF NOT EXISTS idx_social_drafts_client ON social_drafts(client_id, updated_at DESC);
+    `);
+    const socialClientCount = Number((this.db.prepare("SELECT COUNT(*) AS count FROM social_clients").get() as any).count);
+    if (socialClientCount === 0) {
+      const seedClient = this.db.prepare("INSERT INTO social_clients (name, category) VALUES (?, ?)");
+      const seed = this.db.transaction(() => {
+        seedClient.run("Pioneer Billing", "Healthcare · USA");
+        seedClient.run("Alfajar Travel", "Travel · UK");
+        seedClient.run("MadCraves", "Agency brand");
+      });
+      seed();
+    }
     const providerColumns = this.db.prepare("PRAGMA table_info(providers)").all() as any[];
     if (!providerColumns.some((column) => column.name === "base_url")) {
       this.db.exec("ALTER TABLE providers ADD COLUMN base_url TEXT");
@@ -624,6 +654,89 @@ export class Database {
       SET enabled = 0
       WHERE id = ?
     `).run(id);
+  }
+
+
+  // --------------------------------------------------
+  // Social Hub: persistent local client workspaces and drafts
+  // --------------------------------------------------
+
+  listSocialClients(): any[] {
+    return this.db.prepare(`
+      SELECT c.*,
+        (SELECT COUNT(*) FROM social_drafts d WHERE d.client_id = c.id) AS draft_count
+      FROM social_clients c
+      ORDER BY c.name COLLATE NOCASE ASC
+    `).all() as any[];
+  }
+
+  addSocialClient(input: any): any {
+    const name = typeof input?.name === "string" ? input.name.trim() : "";
+    const category = typeof input?.category === "string" ? input.category.trim() : "";
+    if (!name || name.length > 120) throw new Error("Client name is required and must be 120 characters or fewer.");
+    if (category.length > 120) throw new Error("Client category must be 120 characters or fewer.");
+    try {
+      const result = this.db.prepare("INSERT INTO social_clients (name, category) VALUES (?, ?)").run(name, category);
+      return this.getSocialClient(Number(result.lastInsertRowid));
+    } catch (error: any) {
+      if (String(error?.message || "").includes("UNIQUE")) throw new Error("A client workspace with this name already exists.");
+      throw error;
+    }
+  }
+
+  getSocialClient(id: number): any {
+    return this.db.prepare("SELECT * FROM social_clients WHERE id = ?").get(id) as any;
+  }
+
+  updateSocialClient(input: any): any {
+    const id = Number(input?.id);
+    const name = typeof input?.name === "string" ? input.name.trim() : "";
+    const category = typeof input?.category === "string" ? input.category.trim() : "";
+    if (!Number.isInteger(id) || id <= 0 || !this.getSocialClient(id)) throw new Error("Client workspace not found.");
+    if (!name || name.length > 120 || category.length > 120) throw new Error("Enter a valid client name and category.");
+    try {
+      this.db.prepare("UPDATE social_clients SET name = ?, category = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(name, category, id);
+      return this.getSocialClient(id);
+    } catch (error: any) {
+      if (String(error?.message || "").includes("UNIQUE")) throw new Error("A client workspace with this name already exists.");
+      throw error;
+    }
+  }
+
+  deleteSocialClient(id: number): any {
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Invalid client workspace.");
+    const count = Number((this.db.prepare("SELECT COUNT(*) AS count FROM social_clients").get() as any).count);
+    if (count <= 1) throw new Error("At least one client workspace must remain.");
+    return this.db.prepare("DELETE FROM social_clients WHERE id = ?").run(id);
+  }
+
+  listSocialDrafts(clientId?: number): any[] {
+    const rows = clientId
+      ? this.db.prepare("SELECT * FROM social_drafts WHERE client_id = ? ORDER BY updated_at DESC, id DESC").all(clientId)
+      : this.db.prepare("SELECT * FROM social_drafts ORDER BY updated_at DESC, id DESC").all();
+    return (rows as any[]).map((row) => ({ ...row, channels: this.safeJsonArray(row.channels) }));
+  }
+
+  saveSocialDraft(input: any): any {
+    const clientId = Number(input?.clientId);
+    const caption = typeof input?.caption === "string" ? input.caption.trim() : "";
+    const channels = Array.isArray(input?.channels) ? [...new Set(input.channels.map((item: any) => String(item)))] : [];
+    const allowed = ["Facebook", "Instagram", "TikTok", "YouTube", "LinkedIn", "X", "Pinterest"];
+    if (!Number.isInteger(clientId) || clientId <= 0 || !this.getSocialClient(clientId)) throw new Error("Choose a valid client workspace.");
+    if (!caption || caption.length > 10000) throw new Error("Post caption is required and must be 10,000 characters or fewer.");
+    if (!channels.length || channels.some((channel) => !allowed.includes(channel))) throw new Error("Choose at least one supported social platform.");
+    const result = this.db.prepare("INSERT INTO social_drafts (client_id, caption, channels) VALUES (?, ?, ?)").run(clientId, caption, JSON.stringify(channels));
+    return this.getSocialDraft(Number(result.lastInsertRowid));
+  }
+
+  getSocialDraft(id: number): any {
+    const row: any = this.db.prepare("SELECT * FROM social_drafts WHERE id = ?").get(id);
+    return row ? { ...row, channels: this.safeJsonArray(row.channels) } : null;
+  }
+
+  deleteSocialDraft(id: number): any {
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Invalid draft.");
+    return this.db.prepare("DELETE FROM social_drafts WHERE id = ?").run(id);
   }
 
   // --------------------------------------------------
