@@ -15,6 +15,15 @@ contextBridge.exposeInMainWorld("studio", {
   activateLicense: (code: string) =>
     ipcRenderer.invoke("license:activate", code),
 
+  // Social Hub — persistent client workspaces and post drafts
+  listSocialClients: () => ipcRenderer.invoke("social:clients:list"),
+  addSocialClient: (input: any) => ipcRenderer.invoke("social:clients:add", input),
+  updateSocialClient: (input: any) => ipcRenderer.invoke("social:clients:update", input),
+  deleteSocialClient: (id: number) => ipcRenderer.invoke("social:clients:delete", id),
+  listSocialDrafts: (clientId?: number) => ipcRenderer.invoke("social:drafts:list", clientId),
+  saveSocialDraft: (input: any) => ipcRenderer.invoke("social:drafts:save", input),
+  deleteSocialDraft: (id: number) => ipcRenderer.invoke("social:drafts:delete", id),
+
   // Dashboard
   dashboard: () =>
     ipcRenderer.invoke("dashboard:get"),
