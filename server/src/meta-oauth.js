@@ -168,7 +168,7 @@ export async function handleMetaOAuth(request, response, pathname, requestId) {
            FROM users u
            JOIN agency_memberships m ON m.user_id = u.id
            JOIN client_workspaces w ON w.agency_id = m.agency_id
-           WHERE u.email_normalized = lower(trim($1)) AND w.id = $2
+           WHERE u.email_normalized = lower(trim($1)) AND w.id = $2 AND m.role IN ('owner','admin','manager')
            ORDER BY m.created_at ASC LIMIT 1`,
           [user.email, workspaceId],
         );

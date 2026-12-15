@@ -110,3 +110,18 @@
 .social-media-select{display:flex;gap:6px;align-items:center}
 .social-media-card .secondary-button{align-self:flex-start}
 .social-media-picker .text-button{border:0;background:none;color:#7661d8;text-align:left;cursor:pointer;padding:3px 0;font:inherit;font-size:11px}
+
+
+.social-cloud-login {
+  margin: 18px 0;
+  padding: 18px;
+  border: 1px solid var(--border, #dce3ed);
+  border-radius: 12px;
+  background: var(--panel-soft, rgba(127, 127, 127, 0.05));
+}
+.social-cloud-login h4 { margin: 0 0 8px; }
+.social-cloud-login p { margin: 0 0 14px; color: var(--muted, #718096); }
+.social-cloud-login .social-add-client { display: flex; flex-wrap: wrap; gap: 10px; }
+.social-cloud-login .social-add-client input { min-width: 180px; flex: 1 1 220px; }
+.social-cloud-login small { display: block; margin-top: 10px; color: var(--muted, #718096); }
+.social-connected-account > button { margin-left: auto; }

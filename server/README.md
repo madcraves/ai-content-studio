@@ -31,9 +31,9 @@ npm run migrate
 
 Migrations are ordered, transactional, protected by an advisory lock and checksummed. Never edit an applied migration; add a new numbered migration instead. Do not run migrations from web requests or automatically on every app startup.
 
-The schema creates users, agencies, memberships, client workspaces, brands, social connection metadata, a ciphertext-only credential table, content posts, per-platform targets, sessions and audit events. Tenant-owned tables use PostgreSQL row-level security (RLS). Future handlers must set `app.current_agency_id` with `SET LOCAL` inside the same transaction after checking membership. Never trust a tenant ID from a request without membership validation.
+The schema creates users, agencies, memberships, client workspaces, brands, social connection metadata, a ciphertext-only credential table, content posts, per-platform targets, sessions and audit events. Migration `0004_local_workspace_mapping.sql` adds a per-agency, per-device mapping from each local SQLite workspace ID to a cloud workspace UUID, avoiding collisions when multiple desktops use the same numeric SQLite ID. Tenant-owned tables use PostgreSQL row-level security (RLS). Cloud handlers verify the Supabase access token and agency membership, then scope workspace operations to the agency. Never trust a tenant ID from a request without membership validation.
 
-The credential table accepts ciphertext and envelope-encryption metadata only. Meta OAuth is being introduced in a separate milestone. Never insert plaintext social tokens.
+The credential table accepts ciphertext and envelope-encryption metadata only. Meta Page tokens are encrypted with AES-256-GCM before storage; plaintext social tokens are never stored in PostgreSQL or desktop SQLite.
 
 ## Meta OAuth configuration (new)
 
@@ -45,7 +45,18 @@ Configure these values in the Hostinger Node.js app environment; never commit th
 - `OAUTH_ENCRYPTION_KEY`: a fresh, randomly generated 32-byte key encoded as 64 hexadecimal characters or base64. Keep a secure offline backup; changing it makes existing encrypted tokens unreadable.
 - `META_GRAPH_VERSION`: optional Graph API version, default `v22.0`; set this to a currently supported version enabled for the Meta app.
 
-The OAuth start endpoint requires a valid Supabase access token and a cloud workspace UUID belonging to the authenticated user's agency. OAuth state is random, hashed at rest, single-use and expires after ten minutes. Callback tokens are encrypted with AES-256-GCM before storage. Only Facebook Pages and linked Instagram Professional accounts are discovered. The callback never returns access tokens to the browser. The desktop Social Hub still needs its cloud-auth/workspace bridge and Connect UI before users can initiate this flow from the app; this server milestone alone does not enable the button or publishing.
+The OAuth start endpoint requires a valid Supabase access token and a cloud workspace UUID belonging to the authenticated user's agency. OAuth state is random, hashed at rest, single-use and expires after ten minutes. Callback tokens are encrypted with AES-256-GCM before storage. Only Facebook Pages and linked Instagram Professional accounts are discovered. The callback never returns access tokens to the browser. The desktop Social Hub now includes cloud sign-in, encrypted session persistence via Windows secure storage, local-to-cloud workspace mapping, and a Connect Facebook / Instagram action that opens the authorization URL in the system browser. Existing Supabase Auth users sign in with their account email/password. The desktop never receives the Meta App Secret or social access tokens. After approving in Facebook, use Refresh accounts in Social Hub to reload the saved profiles. Publishing, scheduling workers, Meta token refresh/revocation, and analytics are separate milestones.
+
+## Desktop cloud sign-in and workspace API
+
+- `POST /api/v1/auth/login` — exchange an existing Supabase Auth email/password for an access token and refresh token.
+- `POST /api/v1/auth/refresh` — rotate a Supabase session using its refresh token.
+- `GET /api/v1/cloud/workspaces` — list the signed-in user's agency workspaces.
+- `POST /api/v1/cloud/workspaces/sync` — create/update the cloud mapping for a local client workspace.
+- `GET /api/v1/cloud/workspaces/:workspaceId/accounts` — list connected social profiles in that workspace.
+- `DELETE /api/v1/cloud/connections/:connectionId` — disconnect a profile and delete its stored credential.
+
+The desktop persists Supabase session material only after Electron `safeStorage` encryption is available. The service-role key remains server-only. Workspace mappings are agency-scoped; local SQLite IDs are paired with the desktop's stable machine identifier and are never used as cloud UUIDs.
 
 ## Health checks
 
