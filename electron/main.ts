@@ -676,6 +676,11 @@ ipcMain.handle("social:drafts:save", (_event, input) => {
   return db.saveSocialDraft(input);
 });
 
+ipcMain.handle("social:drafts:update", (_event, input) => {
+  requireValidLicense();
+  return db.updateSocialDraft(input);
+});
+
 ipcMain.handle("social:drafts:delete", (_event, id) => {
   requireValidLicense();
   const draftId = Number(id);
