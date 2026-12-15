@@ -6,6 +6,7 @@ const serviceName = "MadCraves Social API";
 const serviceVersion = "0.4.0";
 const healthPaths = new Set(["/", "/health", "/api/v1/health"]);
 const supabaseCheckPath = "/api/v1/admin/supabase-check";
+const supabaseCheckUiPath = "/admin/supabase-check";
 
 function sendJson(request, response, statusCode, payload) {
   const body = JSON.stringify(payload);
@@ -56,6 +57,78 @@ export function createSocialApiServer() {
         error: "method_not_allowed",
         request_id: request.requestId,
       });
+    }
+
+    if (pathname === supabaseCheckUiPath && request.method === "GET") {
+      const nonce = randomUUID();
+      const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MadCraves Supabase Verification</title>
+<style>
+body{font:16px system-ui,sans-serif;max-width:560px;margin:12vh auto;padding:24px;color:#18212f;background:#f6f8fb}
+main{background:white;padding:28px;border:1px solid #dce3ed;border-radius:14px}
+label{display:block;font-weight:600;margin:18px 0 8px}
+input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #aab6c5;border-radius:8px;font:inherit}
+button{margin-top:16px;padding:12px 18px;border:0;border-radius:8px;background:#155eef;color:white;font-weight:600;cursor:pointer}
+#result{margin-top:18px;padding:12px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+small{color:#536174}
+</style>
+</head>
+<body><main>
+<h1>Supabase connection test</h1>
+<p>Enter the admin token configured in Hostinger. It is sent only in an HTTPS authorization header and is not saved in this page.</p>
+<form id="check-form">
+<label for="token">Social API Admin Token</label>
+<input id="token" type="password" autocomplete="off" required>
+<button id="submit" type="submit">Verify Connection</button>
+</form>
+<div id="result" role="status" aria-live="polite"></div>
+<small>For security, close this page after the test. Never share your token.</small>
+</main>
+<script nonce="${nonce}">
+document.getElementById("check-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const input = document.getElementById("token");
+  const button = document.getElementById("submit");
+  const result = document.getElementById("result");
+  const token = input.value;
+  input.value = "";
+  button.disabled = true;
+  result.textContent = "Checking Supabase connection...";
+  try {
+    const response = await fetch("/api/v1/admin/supabase-check", {
+      method: "GET",
+      headers: { "Authorization": "Bearer " + token },
+      cache: "no-store",
+      credentials: "same-origin"
+    });
+    const body = await response.json();
+    result.textContent = response.ok && body.status === "connected"
+      ? "SUCCESS: Supabase is connected."
+      : "Test failed: " + (body.error || body.status || "unknown_error") + " (HTTP " + response.status + ")";
+  } catch {
+    result.textContent = "Could not reach the API. Check deployment and try again.";
+  } finally {
+    button.disabled = false;
+  }
+});
+</script>
+</body></html>`;
+      response.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "content-length": Buffer.byteLength(html),
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "x-frame-options": "DENY",
+        "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+        "permissions-policy": "camera=(), microphone=(), geolocation=()",
+        "x-request-id": request.requestId,
+      });
+      return response.end(request.method === "HEAD" ? undefined : html);
     }
 
     if (healthPaths.has(pathname)) {
