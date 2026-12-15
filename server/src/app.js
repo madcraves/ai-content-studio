@@ -132,10 +132,10 @@ document.getElementById("check-form").addEventListener("submit", async (event) =
       (database.migrations_applied !== undefined ? "\\nMigrations applied: " + database.migrations_applied : "") +
       (database.error ? "\\nDetails: " + database.error : "") +
       (database.error_code ? "\\nDiagnostic code: " + database.error_code : "");
-    if (database.status === "connected" && database.migrations_applied === 0) {
+    if (database.status === "connected") {
       const migrateButton = document.createElement("button");
       migrateButton.type = "button";
-      migrateButton.textContent = "Apply database setup";
+      migrateButton.textContent = "Apply database updates";
       migrateButton.style.marginLeft = "8px";
       migrateButton.addEventListener("click", async () => {
         migrateButton.disabled = true;
