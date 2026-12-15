@@ -31,7 +31,7 @@ npm run migrate
 
 Migrations are ordered, transactional, protected by an advisory lock and checksummed. Never edit an applied migration; add a new numbered migration instead. Do not run migrations from web requests or automatically on every app startup.
 
-The schema creates users, agencies, memberships, client workspaces, brands, social connection metadata, a ciphertext-only credential table, content posts, per-platform targets, sessions and audit events. Migration `0004_local_workspace_mapping.sql` adds a per-agency mapping from each local SQLite workspace ID to a cloud workspace UUID. Tenant-owned tables use PostgreSQL row-level security (RLS). Cloud handlers verify the Supabase access token and agency membership, then scope workspace operations to the agency. Never trust a tenant ID from a request without membership validation.
+The schema creates users, agencies, memberships, client workspaces, brands, social connection metadata, a ciphertext-only credential table, content posts, per-platform targets, sessions and audit events. Migration `0004_local_workspace_mapping.sql` adds a per-agency, per-device mapping from each local SQLite workspace ID to a cloud workspace UUID, avoiding collisions when multiple desktops use the same numeric SQLite ID. Tenant-owned tables use PostgreSQL row-level security (RLS). Cloud handlers verify the Supabase access token and agency membership, then scope workspace operations to the agency. Never trust a tenant ID from a request without membership validation.
 
 The credential table accepts ciphertext and envelope-encryption metadata only. Meta Page tokens are encrypted with AES-256-GCM before storage; plaintext social tokens are never stored in PostgreSQL or desktop SQLite.
 
@@ -56,7 +56,7 @@ The OAuth start endpoint requires a valid Supabase access token and a cloud work
 - `GET /api/v1/cloud/workspaces/:workspaceId/accounts` — list connected social profiles in that workspace.
 - `DELETE /api/v1/cloud/connections/:connectionId` — disconnect a profile and delete its stored credential.
 
-The desktop persists Supabase session material only after Electron `safeStorage` encryption is available. The service-role key remains server-only. Workspace mappings are agency-scoped; local SQLite IDs are never used as cloud UUIDs.
+The desktop persists Supabase session material only after Electron `safeStorage` encryption is available. The service-role key remains server-only. Workspace mappings are agency-scoped; local SQLite IDs are paired with the desktop's stable machine identifier and are never used as cloud UUIDs.
 
 ## Health checks
 
