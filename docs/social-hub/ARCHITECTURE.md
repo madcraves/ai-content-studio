@@ -40,7 +40,7 @@ Suggested roles: Agency Owner, Agency Admin, Manager, Creator, Publisher, Client
 
 ## Publishing domain
 
-A post is a parent content record with one or more independent targets. The local desktop foundation now persists one target per selected platform, including a target-specific caption, lifecycle status, remote post ID, error message and published timestamp. Each target will later store its selected social profile, media mapping, platform options and schedule. This supports one compose action with platform-specific overrides and partial success.
+A post is a parent content record with one or more independent targets. The local desktop foundation now persists one target per selected platform, including an independently editable caption, lifecycle status, remote post ID, error message and published timestamp. The composer supports optional caption overrides per platform; blank overrides inherit the main caption. Each target will later store its selected social profile, media mapping, platform options and schedule. This supports one compose action with platform-specific overrides and partial success.
 
 State model:
 - draft → awaiting_approval → approved → scheduled → queued → publishing → published
