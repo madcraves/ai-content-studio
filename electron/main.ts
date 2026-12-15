@@ -10,6 +10,7 @@ import {
 import { autoUpdater } from "electron-updater";
 
 import path from "node:path";
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 
 import { Database } from "./services/database";
@@ -107,45 +108,45 @@ function configureAutoUpdates() {
 
 
 const socialCloudApi = "https://social-api.madcraves.com";
-const socialCloudSessionFile = () => path.join(app.getPath("userData"), "social-cloud-session.bin");
-type SocialCloudSession = { access_token: string; refresh_token: string; expires_at?: number; user: { id: string; email: string } };
-function readSocialCloudSession(): SocialCloudSession | null {
+const socialCloudSessionFile = () => path.join(app.getPath("userData"), "social-cloud-device.bin");
+type SocialCloudDevice = { device_token: string; device_id?: string; user_id?: string };
+function readSocialCloudDevice(): SocialCloudDevice | null {
   try {
     if (!safeStorage.isEncryptionAvailable()) return null;
-    return JSON.parse(safeStorage.decryptString(fs.readFileSync(socialCloudSessionFile()))) as SocialCloudSession;
+    return JSON.parse(safeStorage.decryptString(fs.readFileSync(socialCloudSessionFile()))) as SocialCloudDevice;
   } catch { return null; }
 }
-function saveSocialCloudSession(session: SocialCloudSession): void {
-  if (!safeStorage.isEncryptionAvailable()) throw new Error("Secure Windows credential storage is unavailable. Social Hub cloud sign-in cannot be saved on this device.");
+function saveSocialCloudDevice(device: SocialCloudDevice): void {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error("Windows secure storage is unavailable. Social Hub cannot create a protected device identity.");
   fs.mkdirSync(path.dirname(socialCloudSessionFile()), { recursive: true });
-  fs.writeFileSync(socialCloudSessionFile(), safeStorage.encryptString(JSON.stringify(session)), { mode: 0o600 });
+  fs.writeFileSync(socialCloudSessionFile(), safeStorage.encryptString(JSON.stringify(device)), { mode: 0o600 });
 }
-async function socialCloudRequest(route: string, init: RequestInit = {}, retry = true): Promise<any> {
-  const storedSession = readSocialCloudSession();
-  if (!storedSession?.access_token) throw new Error("Sign in to your MadCraves Social Hub account first.");
-  let session: SocialCloudSession = storedSession;
-  if (session.expires_at && session.expires_at * 1000 < Date.now() + 60_000 && session.refresh_token) {
-    const refresh = await fetch(socialCloudApi + "/api/v1/auth/refresh", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refresh_token: session.refresh_token }) });
-    const refreshed: any = await refresh.json().catch(() => ({}));
-    if (!refresh.ok || !refreshed.access_token || !refreshed.refresh_token || !refreshed.user) {
-      fs.rmSync(socialCloudSessionFile(), { force: true });
-      throw new Error("Your Social Hub session expired. Please sign in again.");
-    }
-    session = refreshed as SocialCloudSession;
-    saveSocialCloudSession(session);
+async function ensureSocialCloudDevice(): Promise<SocialCloudDevice> {
+  let device = readSocialCloudDevice();
+  if (!device?.device_token) {
+    device = { device_token: randomBytes(48).toString("base64url") };
+    saveSocialCloudDevice(device);
   }
-  const response = await fetch(socialCloudApi + route, { ...init, headers: { "content-type": "application/json", ...(init.headers || {}), authorization: "Bearer " + session.access_token } });
+  const response = await fetch(socialCloudApi + "/api/v1/device/register", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ device_token: device.device_token, device_label: "MadCraves AI Content Studio · " + app.getVersion() }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const result: any = await response.json().catch(() => ({}));
+  if (!response.ok || !result.device_id) throw new Error(result.error || "Could not securely register this device with MadCraves Social Hub.");
+  device = { ...device, device_id: result.device_id, user_id: result.user_id };
+  saveSocialCloudDevice(device);
+  return device;
+}
+async function socialCloudRequest(route: string, init: RequestInit = {}): Promise<any> {
+  const device = await ensureSocialCloudDevice();
+  const response = await fetch(socialCloudApi + route, {
+    ...init,
+    headers: { "content-type": "application/json", ...(init.headers || {}), authorization: "Bearer " + device.device_token },
+    signal: AbortSignal.timeout(30000),
+  });
   const body: any = await response.json().catch(() => ({}));
-  if (response.status === 401 && retry && session.refresh_token) {
-    const refresh = await fetch(socialCloudApi + "/api/v1/auth/refresh", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refresh_token: session.refresh_token }) });
-    const refreshed: any = await refresh.json().catch(() => ({}));
-    if (refresh.ok && refreshed.access_token && refreshed.refresh_token && refreshed.user) {
-      saveSocialCloudSession(refreshed as SocialCloudSession);
-      return socialCloudRequest(route, init, false);
-    }
-    fs.rmSync(socialCloudSessionFile(), { force: true });
-    throw new Error("Your Social Hub session expired. Please sign in again.");
-  }
   if (!response.ok) throw new Error(body.error || "Social Hub cloud request failed (" + response.status + ").");
   return body;
 }
@@ -712,23 +713,10 @@ ipcMain.handle("social:accounts:list", (_event, clientId) => {
   return db.listSocialAccounts(id);
 });
 
-ipcMain.handle("social:cloud:status", () => {
+ipcMain.handle("social:cloud:status", async () => {
   requireValidLicense();
-  const session = readSocialCloudSession();
-  return { connected: Boolean(session?.access_token), email: session?.user?.email || "" };
-});
-ipcMain.handle("social:cloud:login", async (_event, input) => {
-  requireValidLicense();
-  const email = String(input?.email || "").trim(), password = String(input?.password || "");
-  if (!email || !password) throw new Error("Enter your email and password.");
-  const response = await fetch(socialCloudApi + "/api/v1/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password }) });
-  const result: any = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error === "invalid_credentials" ? "Email or password is incorrect." : result.error || "Social Hub sign-in failed.");
-  saveSocialCloudSession(result);
-  return { connected: true, email: result.user.email };
-});
-ipcMain.handle("social:cloud:logout", () => {
-  requireValidLicense(); fs.rmSync(socialCloudSessionFile(), { force: true }); return { connected: false };
+  const device = await ensureSocialCloudDevice();
+  return { connected: true, email: "", deviceId: device.device_id };
 });
 ipcMain.handle("social:cloud:sync-client", async (_event, clientId) => {
   requireValidLicense();
