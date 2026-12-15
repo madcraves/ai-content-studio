@@ -67,7 +67,7 @@ Store only encrypted refresh/access tokens server-side. Encrypt with a managed K
 
 ## AI Content Studio integration
 
-Social Hub lives inside AI Content Studio and uses the same authenticated cloud API as its other modules. The desktop app may:
+Social Hub lives inside AI Content Studio. The current local-first milestone uses the existing SQLite database through the Electron main process and typed preload IPC. A hosted API will be added for multi-user cloud sync and social publishing. The desktop app may:
 - send generated copy/media to a selected client workspace as a draft;
 - retrieve workspace/brand context and approved assets;
 - open a specific Social Hub post/calendar item in the browser;
@@ -103,5 +103,5 @@ No scraping, browser automation to bypass APIs, password collection, unofficial 
 2. Every post can fan out to independent per-platform targets.
 3. Publishing supports partial success, retries, idempotency and audit history.
 4. Social credentials are server-side encrypted and never exposed to the desktop client.
-5. Desktop integration uses the same authenticated API as the web app.
+5. Desktop integration uses the hosted Social Hub API when cloud sync and publishing services are introduced.
 6. API restrictions and unsupported actions are represented as explicit capabilities, not hidden assumptions.
