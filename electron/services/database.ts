@@ -808,6 +808,7 @@ export class Database {
     return (rows as any[]).map((row) => ({
       ...row,
       channels: this.safeJsonArray(row.channels),
+      media_ids: this.safeJsonArray(row.media_ids),
       targets: this.getSocialDraftTargets(Number(row.id)),
     }));
   }
