@@ -21,7 +21,7 @@ test("health endpoints return online JSON and security headers", async () => {
       assert.equal(response.status, 200);
       assert.equal(payload.ok, true);
       assert.equal(payload.status, "online");
-      assert.equal(payload.version, "0.2.0");
+      assert.equal(payload.version, "0.3.0");
       assert.ok(response.headers.get("x-request-id"));
       assert.equal(response.headers.get("x-content-type-options"), "nosniff");
       assert.equal(response.headers.get("cache-control"), "no-store");

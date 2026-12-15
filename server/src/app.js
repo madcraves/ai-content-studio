@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 
 const serviceName = "MadCraves Social API";
-const serviceVersion = "0.2.0";
+const serviceVersion = "0.3.0";
 const healthPaths = new Set(["/", "/health", "/api/v1/health"]);
 
 function sendJson(request, response, statusCode, payload) {
