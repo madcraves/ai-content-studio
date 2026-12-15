@@ -51,6 +51,7 @@ export class Database {
         caption TEXT NOT NULL,
         channels TEXT NOT NULL DEFAULT '[]',
         status TEXT NOT NULL DEFAULT 'draft',
+        scheduled_at TEXT,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (client_id) REFERENCES social_clients(id) ON DELETE CASCADE
@@ -90,6 +91,10 @@ export class Database {
       );
       CREATE INDEX IF NOT EXISTS idx_social_accounts_client ON social_accounts(client_id, platform);
     `);
+    const socialDraftColumns = this.db.prepare("PRAGMA table_info(social_drafts)").all() as any[];
+    if (!socialDraftColumns.some((column) => column.name === "scheduled_at")) {
+      this.db.exec("ALTER TABLE social_drafts ADD COLUMN scheduled_at TEXT");
+    }
     // Backfill existing drafts once; legacy drafts retain their original caption and destinations.
     const legacyDrafts = this.db.prepare("SELECT id, caption, channels FROM social_drafts").all() as any[];
     const insertLegacyTarget = this.db.prepare("INSERT OR IGNORE INTO social_draft_targets (draft_id, platform, caption) VALUES (?, ?, ?)");
@@ -792,16 +797,27 @@ export class Database {
     }));
   }
 
+  private normalizeSocialSchedule(value: unknown): string | null {
+    if (value === undefined || value === null || value === "") return null;
+    if (typeof value !== "string" || Number.isNaN(Date.parse(value))) {
+      throw new Error("Choose a valid scheduled date and time.");
+    }
+    const date = new Date(value);
+    if (date.getTime() <= Date.now()) throw new Error("Scheduled time must be in the future.");
+    return date.toISOString();
+  }
+
   saveSocialDraft(input: any): any {
     const clientId = Number(input?.clientId);
     const caption = typeof input?.caption === "string" ? input.caption.trim() : "";
+    const scheduledAt = this.normalizeSocialSchedule(input?.scheduledAt);
     const channels: string[] = Array.isArray(input?.channels) ? [...new Set<string>(input.channels.map((item: unknown) => String(item)))] : [];
     const allowed = ["Facebook", "Instagram", "TikTok", "YouTube", "LinkedIn", "X", "Pinterest"];
     if (!Number.isInteger(clientId) || clientId <= 0 || !this.getSocialClient(clientId)) throw new Error("Choose a valid client workspace.");
     if (!caption || caption.length > 10000) throw new Error("Post caption is required and must be 10,000 characters or fewer.");
     if (!channels.length || channels.some((channel) => !allowed.includes(channel))) throw new Error("Choose at least one supported social platform.");
     const save = this.db.transaction(() => {
-      const result = this.db.prepare("INSERT INTO social_drafts (client_id, caption, channels) VALUES (?, ?, ?)").run(clientId, caption, JSON.stringify(channels));
+      const result = this.db.prepare("INSERT INTO social_drafts (client_id, caption, channels, status, scheduled_at) VALUES (?, ?, ?, ?, ?)").run(clientId, caption, JSON.stringify(channels), scheduledAt ? "scheduled" : "draft", scheduledAt);
       const draftId = Number(result.lastInsertRowid);
       const insertTarget = this.db.prepare("INSERT INTO social_draft_targets (draft_id, platform, caption, status) VALUES (?, ?, ?, 'draft')");
       const rawTargetCaptions: unknown = input?.targetCaptions;
@@ -822,6 +838,46 @@ export class Database {
       return draftId;
     });
     return this.getSocialDraft(save());
+  }
+
+  updateSocialDraft(input: any): any {
+    const id = Number(input?.id);
+    const existing = Number.isInteger(id) && id > 0
+      ? this.db.prepare("SELECT * FROM social_drafts WHERE id = ?").get(id) as any
+      : null;
+    if (!existing) throw new Error("Draft not found.");
+    const existingTargets = this.getSocialDraftTargets(id);
+    if (existingTargets.some((target) => target.status !== "draft")) {
+      throw new Error("A post with publishing activity cannot be edited.");
+    }
+    const clientId = Number(input?.clientId);
+    const caption = typeof input?.caption === "string" ? input.caption.trim() : "";
+    const channels: string[] = Array.isArray(input?.channels)
+      ? [...new Set<string>(input.channels.filter((item: unknown): item is string => typeof item === "string"))]
+      : [];
+    const allowed = ["Facebook", "Instagram", "TikTok", "YouTube", "LinkedIn", "X", "Pinterest"];
+    const scheduledAt = this.normalizeSocialSchedule(input?.scheduledAt);
+    if (clientId !== Number(existing.client_id)) throw new Error("A draft must remain in its original client workspace.");
+    if (!caption || caption.length > 10000) throw new Error("Post caption is required and must be 10,000 characters or fewer.");
+    if (!channels.length || channels.some((channel) => !allowed.includes(channel))) throw new Error("Choose at least one supported social platform.");
+    const rawTargetCaptions: unknown = input?.targetCaptions;
+    const targetCaptions: Record<string, string> =
+      rawTargetCaptions !== null && typeof rawTargetCaptions === "object" && !Array.isArray(rawTargetCaptions)
+        ? Object.fromEntries(Object.entries(rawTargetCaptions as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === "string"))
+        : {};
+    const save = this.db.transaction(() => {
+      this.db.prepare("UPDATE social_drafts SET caption = ?, channels = ?, status = ?, scheduled_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+        .run(caption, JSON.stringify(channels), scheduledAt ? "scheduled" : "draft", scheduledAt, id);
+      this.db.prepare("DELETE FROM social_draft_targets WHERE draft_id = ?").run(id);
+      const insertTarget = this.db.prepare("INSERT INTO social_draft_targets (draft_id, platform, caption, status) VALUES (?, ?, ?, 'draft')");
+      for (const platform of channels) {
+        const override = (targetCaptions[platform] || "").trim();
+        if (override.length > 10000) throw new Error(`${platform} caption must be 10,000 characters or fewer.`);
+        insertTarget.run(id, platform, override || caption);
+      }
+    });
+    save();
+    return this.getSocialDraft(id);
   }
 
   getSocialDraft(id: number): any {
