@@ -734,14 +734,14 @@ ipcMain.handle("social:cloud:sync-client", async (_event, clientId) => {
   requireValidLicense();
   const id = Number(clientId), client = db.getSocialClient(id);
   if (!Number.isInteger(id) || id <= 0 || !client) throw new Error("Choose a valid client workspace.");
-  const result = await socialCloudRequest("/api/v1/cloud/workspaces/sync", { method: "POST", body: JSON.stringify({ local_workspace_id: id, name: client.name, category: client.category || "" }) });
+  const result = await socialCloudRequest("/api/v1/cloud/workspaces/sync", { method: "POST", body: JSON.stringify({ local_workspace_id: id, machine_id: getMachineId(), name: client.name, category: client.category || "" }) });
   return result.workspace;
 });
 ipcMain.handle("social:cloud:accounts:list", async (_event, clientId) => {
   requireValidLicense();
   const id = Number(clientId), client = db.getSocialClient(id);
   if (!Number.isInteger(id) || id <= 0 || !client) throw new Error("Choose a valid client workspace.");
-  const mapped = await socialCloudRequest("/api/v1/cloud/workspaces/sync", { method: "POST", body: JSON.stringify({ local_workspace_id: id, name: client.name, category: client.category || "" }) });
+  const mapped = await socialCloudRequest("/api/v1/cloud/workspaces/sync", { method: "POST", body: JSON.stringify({ local_workspace_id: id, machine_id: getMachineId(), name: client.name, category: client.category || "" }) });
   const result = await socialCloudRequest("/api/v1/cloud/workspaces/" + encodeURIComponent(mapped.workspace.id) + "/accounts");
   return result.accounts || [];
 });
@@ -749,7 +749,7 @@ ipcMain.handle("social:cloud:connect-meta", async (_event, clientId) => {
   requireValidLicense();
   const id = Number(clientId), client = db.getSocialClient(id);
   if (!Number.isInteger(id) || id <= 0 || !client) throw new Error("Choose a valid client workspace.");
-  const mapped = await socialCloudRequest("/api/v1/cloud/workspaces/sync", { method: "POST", body: JSON.stringify({ local_workspace_id: id, name: client.name, category: client.category || "" }) });
+  const mapped = await socialCloudRequest("/api/v1/cloud/workspaces/sync", { method: "POST", body: JSON.stringify({ local_workspace_id: id, machine_id: getMachineId(), name: client.name, category: client.category || "" }) });
   const result = await socialCloudRequest("/api/v1/oauth/meta/start", { method: "POST", body: JSON.stringify({ workspace_id: mapped.workspace.id }) });
   if (!result.authorization_url?.startsWith("https://www.facebook.com/")) throw new Error("Meta did not return a valid authorization URL.");
   await shell.openExternal(result.authorization_url);
