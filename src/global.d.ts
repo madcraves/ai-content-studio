@@ -67,7 +67,7 @@ declare global {
     updateSocialClient: (input: { id: number; name: string; category?: string }) => Promise<any>;
     deleteSocialClient: (id: number) => Promise<any>;
     listSocialDrafts: (clientId?: number) => Promise<Array<{ id: number; client_id: number; caption: string; channels: string[]; targets: Array<{ id: number; draft_id: number; platform: string; caption: string; status: string; remote_post_id?: string | null; error_message?: string | null; published_at?: string | null }>; status: string; created_at: string; updated_at: string }>>;
-    saveSocialDraft: (input: { clientId: number; caption: string; channels: string[] }) => Promise<any>;
+    saveSocialDraft: (input: { clientId: number; caption: string; channels: string[]; targetCaptions?: Record<string, string> }) => Promise<any>;
     deleteSocialDraft: (id: number) => Promise<any>;
     listSites: () => Promise<Website[]>;
     addSite: (site: Partial<Website>) => Promise<any>;
