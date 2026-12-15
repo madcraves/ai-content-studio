@@ -5,6 +5,7 @@ import {
   ipcMain,
   safeStorage,
   net,
+  shell,
 } from "electron";
 import { autoUpdater } from "electron-updater";
 
@@ -104,6 +105,41 @@ function configureAutoUpdates() {
   setInterval(() => void checkForUpdatesWithRetry().catch(() => undefined), 6 * 60 * 60 * 1000);
 }
 
+
+const socialCloudApi = "https://social-api.madcraves.com";
+const socialCloudSessionFile = () => path.join(app.getPath("userData"), "social-cloud-session.bin");
+type SocialCloudSession = { access_token: string; refresh_token: string; expires_at?: number; user: { id: string; email: string } };
+function readSocialCloudSession(): SocialCloudSession | null {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return null;
+    return JSON.parse(safeStorage.decryptString(fs.readFileSync(socialCloudSessionFile()))) as SocialCloudSession;
+  } catch { return null; }
+}
+function saveSocialCloudSession(session: SocialCloudSession): void {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error("Secure Windows credential storage is unavailable. Social Hub cloud sign-in cannot be saved on this device.");
+  fs.mkdirSync(path.dirname(socialCloudSessionFile()), { recursive: true });
+  fs.writeFileSync(socialCloudSessionFile(), safeStorage.encryptString(JSON.stringify(session)), { mode: 0o600 });
+}
+async function socialCloudRequest(route: string, init: RequestInit = {}, retry = true): Promise<any> {
+  let session = readSocialCloudSession();
+  if (!session?.access_token) throw new Error("Sign in to your MadCraves Social Hub account first.");
+  if (session.expires_at && session.expires_at * 1000 < Date.now() + 60_000 && session.refresh_token) {
+    const refresh = await fetch(socialCloudApi + "/api/v1/auth/refresh", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refresh_token: session.refresh_token }) });
+    const refreshed: any = await refresh.json().catch(() => ({}));
+    if (!refresh.ok) { fs.rmSync(socialCloudSessionFile(), { force: true }); throw new Error("Your Social Hub session expired. Please sign in again."); }
+    session = refreshed; saveSocialCloudSession(session);
+  }
+  const response = await fetch(socialCloudApi + route, { ...init, headers: { "content-type": "application/json", ...(init.headers || {}), authorization: "Bearer " + session.access_token } });
+  const body: any = await response.json().catch(() => ({}));
+  if (response.status === 401 && retry && session.refresh_token) {
+    const refresh = await fetch(socialCloudApi + "/api/v1/auth/refresh", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refresh_token: session.refresh_token }) });
+    const refreshed: any = await refresh.json().catch(() => ({}));
+    if (refresh.ok) { saveSocialCloudSession(refreshed); return socialCloudRequest(route, init, false); }
+    fs.rmSync(socialCloudSessionFile(), { force: true }); throw new Error("Your Social Hub session expired. Please sign in again.");
+  }
+  if (!response.ok) throw new Error(body.error || "Social Hub cloud request failed (" + response.status + ").");
+  return body;
+}
 const licenseFile = () =>
   path.join(app.getPath("userData"), "license.json");
 
@@ -666,6 +702,57 @@ ipcMain.handle("social:accounts:list", (_event, clientId) => {
   if (!Number.isInteger(id) || id <= 0) throw new Error("Choose a valid client workspace.");
   return db.listSocialAccounts(id);
 });
+
+ipcMain.handle("social:cloud:status", () => {
+  requireValidLicense();
+  const session = readSocialCloudSession();
+  return { connected: Boolean(session?.access_token), email: session?.user?.email || "" };
+});
+ipcMain.handle("social:cloud:login", async (_event, input) => {
+  requireValidLicense();
+  const email = String(input?.email || "").trim(), password = String(input?.password || "");
+  if (!email || !password) throw new Error("Enter your email and password.");
+  const response = await fetch(socialCloudApi + "/api/v1/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password }) });
+  const result: any = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error === "invalid_credentials" ? "Email or password is incorrect." : result.error || "Social Hub sign-in failed.");
+  saveSocialCloudSession(result);
+  return { connected: true, email: result.user.email };
+});
+ipcMain.handle("social:cloud:logout", () => {
+  requireValidLicense(); fs.rmSync(socialCloudSessionFile(), { force: true }); return { connected: false };
+});
+ipcMain.handle("social:cloud:sync-client", async (_event, clientId) => {
+  requireValidLicense();
+  const id = Number(clientId), client = db.getSocialClient(id);
+  if (!Number.isInteger(id) || id <= 0 || !client) throw new Error("Choose a valid client workspace.");
+  const result = await socialCloudRequest("/api/v1/cloud/workspaces/sync", { method: "POST", body: JSON.stringify({ local_workspace_id: id, name: client.name, category: client.category || "" }) });
+  return result.workspace;
+});
+ipcMain.handle("social:cloud:accounts:list", async (_event, clientId) => {
+  requireValidLicense();
+  const id = Number(clientId), client = db.getSocialClient(id);
+  if (!Number.isInteger(id) || id <= 0 || !client) throw new Error("Choose a valid client workspace.");
+  const mapped = await socialCloudRequest("/api/v1/cloud/workspaces/sync", { method: "POST", body: JSON.stringify({ local_workspace_id: id, name: client.name, category: client.category || "" }) });
+  const result = await socialCloudRequest("/api/v1/cloud/workspaces/" + encodeURIComponent(mapped.workspace.id) + "/accounts");
+  return result.accounts || [];
+});
+ipcMain.handle("social:cloud:connect-meta", async (_event, clientId) => {
+  requireValidLicense();
+  const id = Number(clientId), client = db.getSocialClient(id);
+  if (!Number.isInteger(id) || id <= 0 || !client) throw new Error("Choose a valid client workspace.");
+  const mapped = await socialCloudRequest("/api/v1/cloud/workspaces/sync", { method: "POST", body: JSON.stringify({ local_workspace_id: id, name: client.name, category: client.category || "" }) });
+  const result = await socialCloudRequest("/api/v1/oauth/meta/start", { method: "POST", body: JSON.stringify({ workspace_id: mapped.workspace.id }) });
+  if (!result.authorization_url?.startsWith("https://www.facebook.com/")) throw new Error("Meta did not return a valid authorization URL.");
+  await shell.openExternal(result.authorization_url);
+  return { opened: true, expires_in: result.expires_in };
+});
+ipcMain.handle("social:cloud:disconnect", async (_event, connectionId) => {
+  requireValidLicense();
+  const id = String(connectionId || "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Invalid social connection.");
+  return socialCloudRequest("/api/v1/cloud/connections/" + id, { method: "DELETE" });
+});
+
 
 
 ipcMain.handle("social:media:list", async (_event, clientId) => {
