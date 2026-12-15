@@ -924,6 +924,61 @@ export class Database {
   }
 
   // --------------------------------------------------
+  // Social Hub: local media asset metadata
+  // --------------------------------------------------
+
+  listSocialMedia(clientId: number): any[] {
+    if (!Number.isInteger(clientId) || clientId <= 0 || !this.getSocialClient(clientId)) {
+      throw new Error("Client workspace not found.");
+    }
+    return this.db.prepare(`
+      SELECT id, client_id, original_filename, mime_type, file_size_bytes, created_at
+      FROM social_media_assets
+      WHERE client_id = ?
+      ORDER BY created_at DESC, id DESC
+    `).all(clientId) as any[];
+  }
+
+  getSocialMediaAsset(id: number): any {
+    if (!Number.isInteger(id) || id <= 0) return null;
+    return this.db.prepare("SELECT * FROM social_media_assets WHERE id = ?").get(id) as any;
+  }
+
+  addSocialMedia(input: any): any {
+    const clientId = Number(input?.clientId);
+    const filename = typeof input?.originalFilename === "string" ? input.originalFilename.trim() : "";
+    const storedPath = typeof input?.storedPath === "string" ? input.storedPath.trim() : "";
+    const mimeType = typeof input?.mimeType === "string" ? input.mimeType.trim().toLowerCase() : "";
+    const fileSize = Number(input?.fileSizeBytes);
+    if (!Number.isInteger(clientId) || clientId <= 0 || !this.getSocialClient(clientId)) throw new Error("Client workspace not found.");
+    if (!filename || filename.length > 255 || !storedPath || !mimeType || !Number.isSafeInteger(fileSize) || fileSize <= 0) {
+      throw new Error("Invalid media asset metadata.");
+    }
+    const result = this.db.prepare(`
+      INSERT INTO social_media_assets (client_id, original_filename, stored_path, mime_type, file_size_bytes)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(clientId, filename, storedPath, mimeType, fileSize);
+    return this.getSocialMediaAsset(Number(result.lastInsertRowid));
+  }
+
+  deleteSocialMedia(id: number): any {
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Invalid media asset.");
+    const remove = this.db.transaction(() => {
+      const asset = this.getSocialMediaAsset(id);
+      if (!asset) return null;
+      const drafts = this.db.prepare("SELECT id, media_ids FROM social_drafts WHERE client_id = ?").all(asset.client_id) as any[];
+      const updateDraft = this.db.prepare("UPDATE social_drafts SET media_ids = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
+      for (const draft of drafts) {
+        const ids = this.safeJsonArray(draft.media_ids).map(Number).filter((mediaId) => mediaId !== id);
+        updateDraft.run(JSON.stringify(ids), draft.id);
+      }
+      this.db.prepare("DELETE FROM social_media_assets WHERE id = ?").run(id);
+      return asset;
+    });
+    return remove();
+  }
+
+  // --------------------------------------------------
   // Database shutdown
   // --------------------------------------------------
 
