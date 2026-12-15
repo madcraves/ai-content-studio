@@ -1,18 +1,18 @@
 # MadCraves Social Hub — Architecture
 
 **Status:** Proposed architecture / foundation milestone  
-**Product decision:** Standalone web platform + integration with MadCraves AI Content Studio  
+**Product decision:** Native module inside the existing MadCraves AI Content Studio desktop application  
 **Primary use case:** MadCraves agency manages multiple client workspaces and social profiles  
 **Platforms:** Facebook, Instagram, TikTok, YouTube, LinkedIn, X, Pinterest
 
 ## Product boundaries
 
-Social Hub is a multi-tenant agency product. The web application is the system of record for clients, brands, social identities, content, approvals, schedules, publishing jobs and reporting. AI Content Studio remains a desktop content-production tool and connects to Social Hub through an authenticated HTTPS API. Do not embed social publishing secrets or platform OAuth flows in the desktop application.
+Social Hub is a multi-tenant agency product. Social Hub is a first-class module inside the existing Electron + React + TypeScript AI Content Studio. It shares the app shell and user experience with AI writing, SEO and WordPress workflows. The desktop client is the agency workspace UI; a secure hosted API and background workers will handle multi-user sync, OAuth token custody, scheduling and publishing. Never store long-lived social OAuth tokens in the desktop app.
 
 ## Recommended deployable architecture
 
-- **Web client:** Next.js + React + TypeScript; responsive agency dashboard.
-- **API:** Node.js + TypeScript (NestJS or Fastify), versioned REST API and webhook endpoints.
+- **Desktop client:** Existing Electron + React + TypeScript app; Social Hub is a native in-app module.
+- **Cloud API:** Node.js + TypeScript (Fastify or NestJS), versioned REST API and webhook endpoints.
 - **Database:** PostgreSQL; tenant-scoped relational data and migrations.
 - **Queue:** Redis + BullMQ for scheduled posts, retries, media processing and analytics sync.
 - **Object storage:** S3-compatible storage for media, thumbnails and exports; signed upload/download URLs.
@@ -67,7 +67,7 @@ Store only encrypted refresh/access tokens server-side. Encrypt with a managed K
 
 ## AI Content Studio integration
 
-AI Content Studio should call Social Hub's public API using OAuth authorization-code + PKCE for interactive user sign-in, or short-lived scoped service tokens for approved machine workflows. The desktop app may:
+Social Hub lives inside AI Content Studio and uses the same authenticated cloud API as its other modules. The desktop app may:
 - send generated copy/media to a selected client workspace as a draft;
 - retrieve workspace/brand context and approved assets;
 - open a specific Social Hub post/calendar item in the browser;
@@ -89,6 +89,13 @@ The desktop app must not publish directly to social networks or store social OAu
 ## Non-goals for the first release
 
 No scraping, browser automation to bypass APIs, password collection, unofficial endpoints, automatic engagement bots or guaranteed support for every post format. Comments/inbox management, social listening, ad management and white-label billing are later modules.
+
+## Desktop module UX
+
+- Add Social Hub to the existing left navigation without replacing current pages.
+- Keep AI Article Generator, Article Library, SEO, WordPress Websites and existing provider workflows intact.
+- Reuse generated copy and media as Social Hub drafts.
+- Keep provider OAuth tokens server-side; desktop stores only short-lived session credentials.
 
 ## Acceptance criteria for the architecture milestone
 
