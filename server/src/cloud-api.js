@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { createSupabaseAdminClient } from "../db.js";
+import { deviceUserFromRequest, registerDevice } from "./device-auth.js";
 
 const { Pool } = pg;
 const jsonHeaders = {
@@ -45,11 +46,7 @@ function accessToken(request) {
 }
 
 async function userFromRequest(request) {
-  const token = accessToken(request);
-  if (!token) return null;
-  const { data, error } = await createSupabaseAdminClient().auth.getUser(token);
-  if (error || !data?.user?.email) return null;
-  return data.user;
+  return deviceUserFromRequest(request);
 }
 
 async function ensureAgency(client, authUser) {
@@ -86,14 +83,17 @@ async function ensureAgency(client, authUser) {
 export async function handleCloudApi(request, response, pathname, requestId) {
   const route = pathname;
   const supported = new Set([
-    "/api/v1/auth/login",
-    "/api/v1/auth/refresh",
+    "/api/v1/device/register",
     "/api/v1/cloud/workspaces",
     "/api/v1/cloud/workspaces/sync",
   ]);
   const accountMatch = route.match(/^\/api\/v1\/cloud\/workspaces\/([0-9a-f-]{36})\/accounts$/i);
   const disconnectMatch = route.match(/^\/api\/v1\/cloud\/connections\/([0-9a-f-]{36})$/i);
   if (!supported.has(route) && !accountMatch && !disconnectMatch) return false;
+
+  if (route === "/api/v1/device/register") {
+    return registerDevice(request, response, requestId, readJson, send);
+  }
 
   if (route === "/api/v1/auth/login" || route === "/api/v1/auth/refresh") {
     if (request.method !== "POST") { response.setHeader("allow","POST"); send(response,405,{error:"method_not_allowed"},requestId); return true; }
