@@ -290,6 +290,65 @@ document.getElementById("check-form").addEventListener("submit", async (event) =
         return sendJson(request, response, 502, { ok: false, database: "postgresql", status: "connection_failed", error: safeErrors[errorCode] ?? "postgresql_unavailable", error_code: errorCode, request_id: request.requestId });
       } finally { await pool.end(); }
     }
+
+    if (pathname === "/admin/schema-check/verify") {
+      if (!hasValidAdminToken(request)) return sendJson(request, response, 401, { error: "unauthorized", request_id: request.requestId });
+      if (!process.env.DATABASE_URL) return sendJson(request, response, 503, { ok: false, status: "not_configured", error: "database_url_not_configured", request_id: request.requestId });
+
+      const pool = new Pool({
+        connectionString: process.env.DATABASE_URL,
+        ssl: process.env.PGSSL === "true" ? { rejectUnauthorized: process.env.PGSSL_REJECT_UNAUTHORIZED !== "false" } : undefined,
+        max: 1,
+        connectionTimeoutMillis: 8000,
+        idleTimeoutMillis: 1000,
+      });
+      const requiredTables = [
+        "users", "agencies", "agency_memberships", "auth_sessions",
+        "client_workspaces", "brands", "social_connections",
+        "oauth_credentials", "content_posts", "post_targets", "audit_events",
+      ];
+      const tenantTables = [
+        "agencies", "agency_memberships", "client_workspaces", "brands",
+        "social_connections", "oauth_credentials", "content_posts",
+        "post_targets", "audit_events",
+      ];
+      try {
+        const tableResult = await pool.query(
+          "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename = ANY($1::text[])",
+          [requiredTables],
+        );
+        const existingTables = new Set(tableResult.rows.map((row) => row.tablename));
+        const missingTables = requiredTables.filter((name) => !existingTables.has(name));
+        const rlsResult = await pool.query(
+          "SELECT c.relname AS tablename, c.relrowsecurity AS rls_enabled, c.relforcerowsecurity AS rls_forced, EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = c.relname AND p.policyname = 'tenant_isolation') AS tenant_policy_exists FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname = ANY($1::text[])",
+          [tenantTables],
+        );
+        const rlsProblems = [];
+        for (const table of rlsResult.rows) {
+          if (!table.rls_enabled) rlsProblems.push({ table: table.tablename, issue: "rls_not_enabled" });
+          if (!table.rls_forced) rlsProblems.push({ table: table.tablename, issue: "rls_not_forced" });
+          if (!table.tenant_policy_exists) rlsProblems.push({ table: table.tablename, issue: "tenant_policy_missing" });
+        }
+        const healthy = missingTables.length === 0 && rlsProblems.length === 0 && rlsResult.rowCount === tenantTables.length;
+        return sendJson(request, response, healthy ? 200 : 409, {
+          ok: healthy,
+          status: healthy ? "schema_ready" : "schema_incomplete",
+          tables_found: requiredTables.length - missingTables.length,
+          tables_required: requiredTables.length,
+          missing_tables: missingTables,
+          tenant_rls_checked: rlsResult.rowCount,
+          rls_problems: rlsProblems,
+          request_id: request.requestId,
+        });
+      } catch (error) {
+        const errorCode = typeof error?.code === "string" && /^[A-Z0-9]{5}$/.test(error.code) ? error.code : "UNKNOWN";
+        console.error("Social schema verification failed", { code: errorCode, message: String(error?.message ?? "unknown").slice(0, 180) });
+        return sendJson(request, response, 502, { ok: false, status: "verification_failed", error: "schema_verification_failed", error_code: errorCode, request_id: request.requestId });
+      } finally {
+        await pool.end();
+      }
+    }
+
     return sendJson(request, response, 404, {
       error: "not_found",
       request_id: request.requestId,
