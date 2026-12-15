@@ -87,3 +87,12 @@
   background: var(--surface-muted, rgba(127, 127, 127, .08));
   font-size: 11px;
 }
+
+
+/* Local scheduling and editable post workflow. */
+.social-schedule-field{display:grid;gap:6px;margin-top:18px;font-size:12px;font-weight:800}
+.social-schedule-field small{font-weight:400;color:var(--muted,#78808c)}
+.social-schedule-field input{max-width:320px;padding:10px 12px;border:1px solid var(--border,#dfe2e8);border-radius:8px;background:var(--input,#fff);color:inherit;font:inherit}
+.social-draft .social-action-row{justify-content:flex-end}
+.social-draft .social-draft-status{white-space:nowrap}
+@media(max-width:620px){.social-draft{align-items:flex-start;flex-direction:column}.social-draft .social-action-row{justify-content:flex-start}}
