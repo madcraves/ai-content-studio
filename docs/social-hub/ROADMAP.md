@@ -48,10 +48,13 @@ This roadmap separates planned work from verified implementation. Nothing below 
 
 ## Milestone 3 — Composer and publishing engine
 
-- [ ] Unified composer with per-platform caption and media overrides.
+- [x] Unified composer with per-platform caption overrides.
+- [ ] Media upload and per-platform media overrides.
 - [ ] Platform previews and preflight validation.
-- [ ] Drafts, approval workflow and client comments.
-- [ ] Queue, calendar scheduling, idempotency, retries and dead-letter queue.
+- [x] Persistent drafts with edit/delete and per-platform caption overrides.
+- [ ] Approval workflow and client comments.
+- [x] Local scheduled-post dates and client-scoped calendar queue (reminder only; no auto-publishing).
+- [ ] Hosted queue, idempotency, retries and dead-letter queue.
 - [ ] Per-target status and partial-success reporting.
 - [ ] Manual publishing/handoff path for unsupported API actions.
 
@@ -95,5 +98,5 @@ This roadmap separates planned work from verified implementation. Nothing below 
 - Social Hub architecture, roadmap and desktop integration contract are committed on branch `feature/social-hub-foundation`.
 - A native Social Hub module appears in the existing desktop sidebar. Client workspaces and post drafts are now stored in the existing SQLite database through licensed Electron IPC. Three initial workspaces are seeded only when the Social Hub client table is empty.
 - The composer stores local drafts and selected platform names. Each destination has its own persisted target record and status; users can optionally override the caption per platform, while blank overrides inherit the main caption. Legacy drafts are backfilled on app startup. This is a data-model foundation only and does not publish anything to social networks.
-- Client workspaces and drafts persist locally. A client-scoped, token-free social profile metadata cache and read-only IPC/UI path are implemented; no profiles are populated yet. There is no cloud account system, cross-device sync, live social OAuth connection or publishing.
-- The desktop app build/type-check has not yet been executed after these changes. The Social Hub preview is not production-ready.
+- Client workspaces and drafts persist locally. Drafts can be edited/deleted, per-platform captions are saved, and scheduled dates appear in a client-scoped local calendar. The local schedule is not an auto-publishing queue. A client-scoped, token-free social profile metadata cache and read-only IPC/UI path are implemented; no profiles are populated yet. There is no cloud account system, cross-device sync, live social OAuth connection or publishing.
+- The initial Social Hub TypeScript fix passed the Windows installer workflow and produced v1.0.210. The next milestone adds editable drafts and a local schedule; live publishing remains blocked on hosted OAuth infrastructure and approved provider developer apps.
