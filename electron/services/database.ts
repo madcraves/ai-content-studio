@@ -804,7 +804,16 @@ export class Database {
       const result = this.db.prepare("INSERT INTO social_drafts (client_id, caption, channels) VALUES (?, ?, ?)").run(clientId, caption, JSON.stringify(channels));
       const draftId = Number(result.lastInsertRowid);
       const insertTarget = this.db.prepare("INSERT INTO social_draft_targets (draft_id, platform, caption, status) VALUES (?, ?, ?, 'draft')");
-      const targetCaptions: Record<string, unknown> = input?.targetCaptions && typeof input.targetCaptions === "object"\n        ? input.targetCaptions as Record<string, unknown>\n        : {};
+      const rawTargetCaptions: unknown = input?.targetCaptions;
+      const targetCaptions: Record<string, string> =
+        rawTargetCaptions !== null &&
+        typeof rawTargetCaptions === "object" &&
+        !Array.isArray(rawTargetCaptions)
+          ? Object.fromEntries(
+              Object.entries(rawTargetCaptions as Record<string, unknown>)
+                .filter((entry): entry is [string, string] => typeof entry[1] === "string")
+            )
+          : {};
       for (const platform of channels) {
         const override = typeof targetCaptions[platform] === "string" ? targetCaptions[platform].trim() : "";
         if (override.length > 10000) throw new Error(`${platform} caption must be 10,000 characters or fewer.`);
