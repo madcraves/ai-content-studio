@@ -37,6 +37,6 @@ All endpoints require authenticated identity and server-side workspace authoriza
 
 ## Current implementation status
 
-The Social Hub navigation and a native React module have been added to the existing desktop renderer. The current module uses temporary in-memory demo client and draft data. Account connection, persistence, cloud sync, approvals, calendar scheduling, analytics and publishing are not yet implemented.
+The Social Hub navigation and native React module are integrated into the existing desktop renderer. Client workspaces and post drafts persist in the existing SQLite database via license-checked Electron IPC. The database seeds Pioneer Billing, Alfajar Travel and MadCraves only when the Social Hub client table is empty. Cloud sync, account connections, approvals, calendar scheduling, analytics and publishing are not yet implemented.
 
 The initial module must not change the existing WordPress draft workflow.
