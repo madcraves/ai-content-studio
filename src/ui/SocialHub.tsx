@@ -19,7 +19,10 @@ export default function SocialHub() {
   const [editingDraftId, setEditingDraftId] = useState<number | null>(null);
   const [selected, setSelected] = useState<string[]>(["Facebook", "Instagram", "LinkedIn"]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [accounts, setAccounts] = useState<SocialAccount[]>([]);\n  const [media, setMedia] = useState<MediaAsset[]>([]);\n  const [selectedMediaIds, setSelectedMediaIds] = useState<number[]>([]);\n  const [mediaLoading, setMediaLoading] = useState(false);
+  const [accounts, setAccounts] = useState<SocialAccount[]>([]);
+  const [media, setMedia] = useState<MediaAsset[]>([]);
+  const [selectedMediaIds, setSelectedMediaIds] = useState<number[]>([]);
+  const [mediaLoading, setMediaLoading] = useState(false);
   const [accountsLoading, setAccountsLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -163,7 +166,8 @@ export default function SocialHub() {
     setCaption("");
     setTargetCaptions({});
     setScheduledAt("");
-    setSelected(["Facebook", "Instagram", "LinkedIn"]);\n    setSelectedMediaIds([]);
+    setSelected(["Facebook", "Instagram", "LinkedIn"]);
+    setSelectedMediaIds([]);
   }
 
   async function deleteDraft(id: number) {
