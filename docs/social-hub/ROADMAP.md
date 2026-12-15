@@ -22,6 +22,8 @@ This roadmap separates planned work from verified implementation. Nothing below 
 - [ ] Run the existing desktop TypeScript build/type-check after Social Hub integration.
 - [x] Implement local persistent client workspaces in the existing SQLite database.
 - [x] Implement local persistent Social Hub post drafts with client ownership and supported-channel validation.
+- [x] Store each selected platform as an independent draft target with its own caption, lifecycle status, remote post ID and error fields.
+- [x] Backfill existing saved drafts into per-platform target records without deleting legacy draft data.
 - [ ] Implement cloud authentication, agency memberships, role-based access and multi-device sync.
 - [ ] Add audit log and tenant-isolation integration tests.
 - [ ] Add media upload service and private object storage.
@@ -88,6 +90,6 @@ This roadmap separates planned work from verified implementation. Nothing below 
 - Existing desktop repository: `madcraves/ai-content-studio`, Electron + React + TypeScript + SQLite.
 - Social Hub architecture, roadmap and desktop integration contract are committed on branch `feature/social-hub-foundation`.
 - A native Social Hub module appears in the existing desktop sidebar. Client workspaces and post drafts are now stored in the existing SQLite database through licensed Electron IPC. Three initial workspaces are seeded only when the Social Hub client table is empty.
-- The composer stores local drafts and selected platform names; it does not publish anything to social networks.
+- The composer stores local drafts and selected platform names. Each destination now has its own persisted target record, caption and initial draft status; legacy drafts are backfilled on app startup. This is a data-model foundation only and does not publish anything to social networks.
 - Client workspaces and drafts persist locally. There is no cloud account system, cross-device sync, social OAuth connection or live publishing.
 - The desktop app build/type-check has not yet been executed after these changes. The Social Hub preview is not production-ready.
