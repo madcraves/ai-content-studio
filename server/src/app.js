@@ -100,7 +100,7 @@ document.getElementById("check-form").addEventListener("submit", async (event) =
   button.disabled = true;
   result.textContent = "Checking Supabase connection...";
   try {
-    const response = await fetch("/api/v1/admin/supabase-check", {
+    const response = await fetch("/admin/supabase-check/verify", {
       method: "GET",
       headers: { "Authorization": "Bearer " + token },
       cache: "no-store",
