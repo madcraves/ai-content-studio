@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { createSupabaseAdminClient } from "../db.js";
 import { deviceUserFromRequest, registerDevice } from "./device-auth.js";
 
 const { Pool } = pg;
@@ -38,11 +37,6 @@ function pool() {
     ssl: process.env.PGSSL === "true" ? { rejectUnauthorized: process.env.PGSSL_REJECT_UNAUTHORIZED !== "false" } : undefined,
     max: 3, connectionTimeoutMillis: 8000, idleTimeoutMillis: 1000,
   });
-}
-
-function accessToken(request) {
-  const header = request.headers.authorization || "";
-  return header.startsWith("Bearer ") ? header.slice(7) : "";
 }
 
 async function userFromRequest(request) {
@@ -95,20 +89,6 @@ export async function handleCloudApi(request, response, pathname, requestId) {
     return registerDevice(request, response, requestId, readJson, send);
   }
 
-  if (route === "/api/v1/auth/login" || route === "/api/v1/auth/refresh") {
-    if (request.method !== "POST") { response.setHeader("allow","POST"); send(response,405,{error:"method_not_allowed"},requestId); return true; }
-    try {
-      const input = await readJson(request);
-      const auth = createSupabaseAdminClient().auth;
-      const result = route.endsWith("/login")
-        ? await auth.signInWithPassword({ email: String(input.email || "").trim(), password: String(input.password || "") })
-        : await auth.refreshSession({ refresh_token: String(input.refresh_token || "") });
-      if (result.error || !result.data?.session) { send(response,401,{error:"invalid_credentials"},requestId); return true; }
-      const session = result.data.session;
-      send(response,200,{ok:true,access_token:session.access_token,refresh_token:session.refresh_token,expires_at:session.expires_at,user:{id:result.data.user.id,email:result.data.user.email}},requestId);
-    } catch (error) { send(response,400,{error:error.message === "request_body_too_large" ? error.message : "invalid_request"},requestId); }
-    return true;
-  }
 
   if (request.method !== "GET" && request.method !== "POST" && request.method !== "DELETE") {
     response.setHeader("allow", route.endsWith("/accounts") || route.endsWith("/workspaces") ? "GET" : "POST, DELETE");
