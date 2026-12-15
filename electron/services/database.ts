@@ -56,7 +56,36 @@ export class Database {
         FOREIGN KEY (client_id) REFERENCES social_clients(id) ON DELETE CASCADE
       );
       CREATE INDEX IF NOT EXISTS idx_social_drafts_client ON social_drafts(client_id, updated_at DESC);
+      CREATE TABLE IF NOT EXISTS social_draft_targets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        draft_id INTEGER NOT NULL,
+        platform TEXT NOT NULL,
+        caption TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'draft',
+        remote_post_id TEXT,
+        error_message TEXT,
+        published_at TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (draft_id) REFERENCES social_drafts(id) ON DELETE CASCADE,
+        UNIQUE(draft_id, platform)
+      );
+      CREATE INDEX IF NOT EXISTS idx_social_targets_draft ON social_draft_targets(draft_id, id);
     `);
+    // Backfill existing drafts once; legacy drafts retain their original caption and destinations.
+    const legacyDrafts = this.db.prepare("SELECT id, caption, channels FROM social_drafts").all() as any[];
+    const insertLegacyTarget = this.db.prepare("INSERT OR IGNORE INTO social_draft_targets (draft_id, platform, caption) VALUES (?, ?, ?)");
+    const backfillTargets = this.db.transaction((rows: any[]) => {
+      for (const row of rows) {
+        let channels: string[] = [];
+        try {
+          const parsed = JSON.parse(String(row.channels || "[]"));
+          if (Array.isArray(parsed)) channels = parsed.map((item) => String(item));
+        } catch { channels = []; }
+        for (const platform of channels) insertLegacyTarget.run(row.id, platform, row.caption);
+      }
+    });
+    backfillTargets(legacyDrafts);
     const socialClientCount = Number((this.db.prepare("SELECT COUNT(*) AS count FROM social_clients").get() as any).count);
     if (socialClientCount === 0) {
       const seedClient = this.db.prepare("INSERT INTO social_clients (name, category) VALUES (?, ?)");
@@ -710,11 +739,24 @@ export class Database {
     return this.db.prepare("DELETE FROM social_clients WHERE id = ?").run(id);
   }
 
+  private getSocialDraftTargets(draftId: number): any[] {
+    return this.db.prepare(`
+      SELECT id, draft_id, platform, caption, status, remote_post_id, error_message, published_at, created_at, updated_at
+      FROM social_draft_targets
+      WHERE draft_id = ?
+      ORDER BY id ASC
+    `).all(draftId) as any[];
+  }
+
   listSocialDrafts(clientId?: number): any[] {
     const rows = clientId
       ? this.db.prepare("SELECT * FROM social_drafts WHERE client_id = ? ORDER BY updated_at DESC, id DESC").all(clientId)
       : this.db.prepare("SELECT * FROM social_drafts ORDER BY updated_at DESC, id DESC").all();
-    return (rows as any[]).map((row) => ({ ...row, channels: this.safeJsonArray(row.channels) }));
+    return (rows as any[]).map((row) => ({
+      ...row,
+      channels: this.safeJsonArray(row.channels),
+      targets: this.getSocialDraftTargets(Number(row.id)),
+    }));
   }
 
   saveSocialDraft(input: any): any {
@@ -725,13 +767,23 @@ export class Database {
     if (!Number.isInteger(clientId) || clientId <= 0 || !this.getSocialClient(clientId)) throw new Error("Choose a valid client workspace.");
     if (!caption || caption.length > 10000) throw new Error("Post caption is required and must be 10,000 characters or fewer.");
     if (!channels.length || channels.some((channel) => !allowed.includes(channel))) throw new Error("Choose at least one supported social platform.");
-    const result = this.db.prepare("INSERT INTO social_drafts (client_id, caption, channels) VALUES (?, ?, ?)").run(clientId, caption, JSON.stringify(channels));
-    return this.getSocialDraft(Number(result.lastInsertRowid));
+    const save = this.db.transaction(() => {
+      const result = this.db.prepare("INSERT INTO social_drafts (client_id, caption, channels) VALUES (?, ?, ?)").run(clientId, caption, JSON.stringify(channels));
+      const draftId = Number(result.lastInsertRowid);
+      const insertTarget = this.db.prepare("INSERT INTO social_draft_targets (draft_id, platform, caption, status) VALUES (?, ?, ?, 'draft')");
+      for (const platform of channels) insertTarget.run(draftId, platform, caption);
+      return draftId;
+    });
+    return this.getSocialDraft(save());
   }
 
   getSocialDraft(id: number): any {
     const row: any = this.db.prepare("SELECT * FROM social_drafts WHERE id = ?").get(id);
-    return row ? { ...row, channels: this.safeJsonArray(row.channels) } : null;
+    return row ? {
+      ...row,
+      channels: this.safeJsonArray(row.channels),
+      targets: this.getSocialDraftTargets(id),
+    } : null;
   }
 
   deleteSocialDraft(id: number): any {
