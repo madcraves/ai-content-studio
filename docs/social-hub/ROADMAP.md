@@ -16,10 +16,10 @@ This roadmap separates planned work from verified implementation. Nothing below 
 ## Milestone 1 — Foundation
 
 - [x] Add Social Hub navigation and native React module inside the existing Electron desktop app.
-- [ ] Keep Social Hub in the existing AI Content Studio repository; use a hosted API only for secure multi-user and publishing services.
+- [x] Keep Social Hub in the existing AI Content Studio repository; use a hosted API only for secure multi-user and publishing services.
 - [ ] Add API and background-worker workspaces.
 - [ ] Set up CI, linting, unit tests, migrations and Docker development environment.
-- [x] Add a TypeScript type-check script to the web app package (execution still needs local verification).
+- [ ] Run the existing desktop TypeScript build/type-check after Social Hub integration.
 - [ ] Implement authentication, agency, client workspace, brand, memberships and role-based access.
 - [ ] Add audit log and tenant-isolation integration tests.
 - [ ] Add media upload service and private object storage.
