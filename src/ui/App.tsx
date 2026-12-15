@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import "./styles.css";
 import AgenticWorkspace from "./AgenticWorkspace";
+import SocialHub from "./SocialHub";
 
 const studio = window.studio as any;
 
@@ -12,7 +13,8 @@ type Page =
   | "SEO"
   | "Content Scheduler"
   | "Websites"
-  | "AI Providers";
+  | "AI Providers"
+  | "Social Hub";
 
 type Provider = {
   id: string;
@@ -51,6 +53,7 @@ const NAVIGATION: Page[] = [
   "Content Scheduler",
   "Websites",
   "AI Providers",
+  "Social Hub",
 ];
 
 const emptyMessage = "No records found.";
@@ -1057,6 +1060,7 @@ function App() {
               {item === "Content Scheduler" && "◷"}
               {item === "Websites" && "◎"}
               {item === "AI Providers" && "◇"}
+              {item === "Social Hub" && "◉"}
               <span>{item}</span>
             </button>
           ))}
@@ -1076,7 +1080,7 @@ function App() {
         <header className="topbar">
           <div>
             <h2>{page}</h2>
-            <p>Manage your AI content workflow</p>
+            <p>{page === "Social Hub" ? "Manage every client brand and social channel from one workspace." : "Manage your AI content workflow"}</p>
           </div>
 
           <div className="topbar-actions">
@@ -1163,6 +1167,8 @@ function App() {
         )}
 
         <div className="page-content">
+          {page === "Social Hub" && <SocialHub />}
+
           {/* DASHBOARD */}
           {page === "Dashboard" && (
             <>
