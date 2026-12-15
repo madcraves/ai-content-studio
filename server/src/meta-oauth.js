@@ -178,9 +178,9 @@ export async function handleMetaOAuth(request, response, pathname, requestId) {
 
       const state = randomBytes(32).toString("base64url");
       const stateHash = createHash("sha256").update(state).digest("hex");
-      await pool.query("DELETE FROM meta_oauth_states WHERE expires_at < now()");
+      await pool.query("DELETE FROM private.meta_oauth_states WHERE expires_at < now()");
       await pool.query(
-        "INSERT INTO meta_oauth_states (state_hash, agency_id, workspace_id, user_id, expires_at) VALUES ($1,$2,$3,$4,now() + interval '10 minutes')",
+        "INSERT INTO private.meta_oauth_states (state_hash, agency_id, workspace_id, user_id, expires_at) VALUES ($1,$2,$3,$4,now() + interval '10 minutes')",
         [stateHash, member.agency_id, member.workspace_id, member.user_id],
       );
       const authorize = new URL("https://www.facebook.com/" + GRAPH_VERSION + "/dialog/oauth");
@@ -208,7 +208,7 @@ export async function handleMetaOAuth(request, response, pathname, requestId) {
     }
     const stateHash = createHash("sha256").update(state).digest("hex");
     const consumed = await pool.query(
-      "DELETE FROM meta_oauth_states WHERE state_hash = $1 AND expires_at > now() RETURNING agency_id, workspace_id, user_id",
+      "DELETE FROM private.meta_oauth_states WHERE state_hash = $1 AND expires_at > now() RETURNING agency_id, workspace_id, user_id",
       [stateHash],
     );
     const oauthState = consumed.rows[0];
