@@ -121,21 +121,30 @@ function saveSocialCloudSession(session: SocialCloudSession): void {
   fs.writeFileSync(socialCloudSessionFile(), safeStorage.encryptString(JSON.stringify(session)), { mode: 0o600 });
 }
 async function socialCloudRequest(route: string, init: RequestInit = {}, retry = true): Promise<any> {
-  let session = readSocialCloudSession();
-  if (!session?.access_token) throw new Error("Sign in to your MadCraves Social Hub account first.");
+  const storedSession = readSocialCloudSession();
+  if (!storedSession?.access_token) throw new Error("Sign in to your MadCraves Social Hub account first.");
+  let session: SocialCloudSession = storedSession;
   if (session.expires_at && session.expires_at * 1000 < Date.now() + 60_000 && session.refresh_token) {
     const refresh = await fetch(socialCloudApi + "/api/v1/auth/refresh", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refresh_token: session.refresh_token }) });
     const refreshed: any = await refresh.json().catch(() => ({}));
-    if (!refresh.ok) { fs.rmSync(socialCloudSessionFile(), { force: true }); throw new Error("Your Social Hub session expired. Please sign in again."); }
-    session = refreshed; saveSocialCloudSession(session);
+    if (!refresh.ok || !refreshed.access_token || !refreshed.refresh_token || !refreshed.user) {
+      fs.rmSync(socialCloudSessionFile(), { force: true });
+      throw new Error("Your Social Hub session expired. Please sign in again.");
+    }
+    session = refreshed as SocialCloudSession;
+    saveSocialCloudSession(session);
   }
   const response = await fetch(socialCloudApi + route, { ...init, headers: { "content-type": "application/json", ...(init.headers || {}), authorization: "Bearer " + session.access_token } });
   const body: any = await response.json().catch(() => ({}));
   if (response.status === 401 && retry && session.refresh_token) {
     const refresh = await fetch(socialCloudApi + "/api/v1/auth/refresh", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refresh_token: session.refresh_token }) });
     const refreshed: any = await refresh.json().catch(() => ({}));
-    if (refresh.ok) { saveSocialCloudSession(refreshed); return socialCloudRequest(route, init, false); }
-    fs.rmSync(socialCloudSessionFile(), { force: true }); throw new Error("Your Social Hub session expired. Please sign in again.");
+    if (refresh.ok && refreshed.access_token && refreshed.refresh_token && refreshed.user) {
+      saveSocialCloudSession(refreshed as SocialCloudSession);
+      return socialCloudRequest(route, init, false);
+    }
+    fs.rmSync(socialCloudSessionFile(), { force: true });
+    throw new Error("Your Social Hub session expired. Please sign in again.");
   }
   if (!response.ok) throw new Error(body.error || "Social Hub cloud request failed (" + response.status + ").");
   return body;
