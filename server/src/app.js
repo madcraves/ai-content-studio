@@ -1,4 +1,4 @@
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { createSupabaseAdminClient } from "../db.js";
 import pg from "pg";
@@ -64,7 +64,7 @@ export function createSocialApiServer() {
     }
 
     if (pathname === supabaseCheckUiPath && request.method === "GET") {
-      const nonce = randomUUID();
+      const nonce = randomBytes(16).toString("base64");
       const html = `<!doctype html>
 <html lang="en">
 <head>
