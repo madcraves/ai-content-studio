@@ -771,7 +771,12 @@ export class Database {
       const result = this.db.prepare("INSERT INTO social_drafts (client_id, caption, channels) VALUES (?, ?, ?)").run(clientId, caption, JSON.stringify(channels));
       const draftId = Number(result.lastInsertRowid);
       const insertTarget = this.db.prepare("INSERT INTO social_draft_targets (draft_id, platform, caption, status) VALUES (?, ?, ?, 'draft')");
-      for (const platform of channels) insertTarget.run(draftId, platform, caption);
+      const targetCaptions = input?.targetCaptions && typeof input.targetCaptions === "object" ? input.targetCaptions : {};
+      for (const platform of channels) {
+        const override = typeof targetCaptions[platform] === "string" ? targetCaptions[platform].trim() : "";
+        if (override.length > 10000) throw new Error(`${platform} caption must be 10,000 characters or fewer.`);
+        insertTarget.run(draftId, platform, override || caption);
+      }
       return draftId;
     });
     return this.getSocialDraft(save());
