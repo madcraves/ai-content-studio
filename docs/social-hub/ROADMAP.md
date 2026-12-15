@@ -18,9 +18,11 @@ This roadmap separates planned work from verified implementation. Nothing below 
 - [x] Add Social Hub navigation and native React module inside the existing Electron desktop app.
 - [x] Keep Social Hub in the existing AI Content Studio repository; use a hosted API only for secure multi-user and publishing services.
 - [ ] Add API and background-worker workspaces.
-- [ ] Set up CI, linting, unit tests, migrations and Docker development environment.
+- [ ] Set up CI, linting, unit tests and automated database migration tests.
 - [ ] Run the existing desktop TypeScript build/type-check after Social Hub integration.
-- [ ] Implement authentication, agency, client workspace, brand, memberships and role-based access.
+- [x] Implement local persistent client workspaces in the existing SQLite database.
+- [x] Implement local persistent Social Hub post drafts with client ownership and supported-channel validation.
+- [ ] Implement cloud authentication, agency memberships, role-based access and multi-device sync.
 - [ ] Add audit log and tenant-isolation integration tests.
 - [ ] Add media upload service and private object storage.
 - [ ] Publish OpenAPI specification and API versioning rules.
@@ -85,6 +87,7 @@ This roadmap separates planned work from verified implementation. Nothing below 
 
 - Existing desktop repository: `madcraves/ai-content-studio`, Electron + React + TypeScript + SQLite.
 - Social Hub architecture, roadmap and desktop integration contract are committed on branch `feature/social-hub-foundation`.
-- A native Social Hub module now appears in the existing desktop sidebar. It includes demo client workspaces, a seven-platform catalogue, a local composer and session-only drafts.
-- Dashboard data is currently in-memory demo data; there is no database persistence, authentication, API, OAuth connection or live publishing.
+- A native Social Hub module appears in the existing desktop sidebar. Client workspaces and post drafts are now stored in the existing SQLite database through licensed Electron IPC. Three initial workspaces are seeded only when the Social Hub client table is empty.
+- The composer stores local drafts and selected platform names; it does not publish anything to social networks.
+- Client workspaces and drafts persist locally. There is no cloud account system, cross-device sync, social OAuth connection or live publishing.
 - The desktop app build/type-check has not yet been executed after these changes. The Social Hub preview is not production-ready.
