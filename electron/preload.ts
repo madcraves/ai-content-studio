@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld("studio", {
   listSocialAccounts: (clientId: number) => ipcRenderer.invoke("social:accounts:list", clientId),
   listSocialDrafts: (clientId?: number) => ipcRenderer.invoke("social:drafts:list", clientId),
   saveSocialDraft: (input: any) => ipcRenderer.invoke("social:drafts:save", input),
+  updateSocialDraft: (input: any) => ipcRenderer.invoke("social:drafts:update", input),
   deleteSocialDraft: (id: number) => ipcRenderer.invoke("social:drafts:delete", id),
 
   // Dashboard
