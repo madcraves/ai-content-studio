@@ -1,22 +1,28 @@
-# AI Content Studio ↔ Social Hub Integration
+# Social Hub — Native AI Content Studio Module
 
-## Responsibility split
+## Product decision
 
-AI Content Studio remains the desktop AI writing and WordPress draft tool. Social Hub owns agency/client workspaces, social connections, approvals, scheduling, publishing and social analytics.
+Social Hub is a first-class section inside the existing Electron + React + TypeScript MadCraves AI Content Studio. It is not a separate Next.js application. The existing article generation, SEO, WordPress and AI provider features remain unchanged.
 
-The desktop app must not contain platform app secrets, social account passwords or long-lived social OAuth tokens.
+## In-app navigation
 
-## Proposed user flow
+- Add **Social Hub** to the existing sidebar.
+- Client workspace selector: Pioneer Billing, Alfajar Travel, MadCraves and future clients.
+- Social account manager for Facebook, Instagram, TikTok, YouTube, LinkedIn, X and Pinterest.
+- Unified composer with per-platform previews and overrides.
+- Drafts, approval workflow, calendar, publishing status and analytics.
 
-1. User selects **Social Hub** from AI Content Studio.
-2. Desktop opens the Social Hub web app using the system browser and an OAuth authorization-code + PKCE flow.
-3. User chooses an agency, client workspace and brand they are authorized to access.
-4. AI Content Studio can submit generated content and selected media as a Social Hub draft.
-5. Social Hub validates target capabilities, stores the draft and returns a post ID and browser URL.
-6. User reviews, requests approval or schedules/publishes inside Social Hub.
-7. Desktop can retrieve the draft/publishing status through the authenticated API.
+## Architecture boundary
 
-## Initial API surface (proposal; not implemented)
+The desktop app owns the UI and can provide generated text/media to Social Hub. A secure hosted API and background workers own:
+- Agency/client membership, roles and tenant authorization.
+- Social OAuth callbacks, encrypted access/refresh tokens and token refresh.
+- Media storage, approval state, scheduled publishing jobs and retries.
+- Provider webhooks, normalized analytics and audit history.
+
+The desktop app must not store platform app secrets, social account passwords or long-lived OAuth tokens. Use short-lived authenticated sessions and server-side authorization.
+
+## Current desktop API integration contract (planned; not implemented)
 
 - `GET /api/v1/me` — current user and agency memberships.
 - `GET /api/v1/workspaces` — workspaces available to the current user.
@@ -27,37 +33,10 @@ The desktop app must not contain platform app secrets, social account passwords 
 - `POST /api/v1/posts/{postId}/submit-for-approval` — request approval where the role permits.
 - `GET /api/v1/jobs/{jobId}` — retrieve publishing job status.
 
-All endpoints require authenticated identity and server-side workspace authorization. The API must derive agency membership from the authenticated session/token rather than trusting a client-provided agency ID.
+All endpoints require authenticated identity and server-side workspace authorization. Agency membership must be derived from the authenticated identity, not trusted from browser or desktop input.
 
-## Draft payload shape (illustrative)
+## Current implementation status
 
-```json
-{
-  "workspaceId": "workspace-id",
-  "brandId": "brand-id",
-  "source": "ai-content-studio",
-  "content": {
-    "text": "Draft caption",
-    "mediaAssetIds": []
-  },
-  "targets": [
-    {
-      "socialProfileId": "profile-id",
-      "textOverride": null,
-      "mediaAssetIds": [],
-      "scheduledAt": null
-    }
-  ],
-  "status": "draft"
-}
-```
+The Social Hub navigation and a native React module have been added to the existing desktop renderer. The current module uses temporary in-memory demo client and draft data. Account connection, persistence, cloud sync, approvals, calendar scheduling, analytics and publishing are not yet implemented.
 
-The API must validate that each selected profile belongs to the specified brand/workspace and that the caller can create drafts there. The payload is a contract sketch, not a frozen schema; finalize it in OpenAPI with Zod validation and versioning.
-
-## Desktop UX additions
-
-- Add a Social Hub section with connection state and a **Open Social Hub** action.
-- Add **Send to Social Hub as Draft** to the generated-content workflow.
-- Show workspace/brand selection only after authenticated access is available.
-- Display returned draft URL and status; never show provider access tokens.
-- Preserve current WordPress draft publishing workflow independently.
+The initial module must not change the existing WordPress draft workflow.
