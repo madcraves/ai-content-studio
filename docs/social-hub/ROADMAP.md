@@ -4,7 +4,7 @@ This roadmap separates planned work from verified implementation. Nothing below 
 
 ## Milestone 0 — Product and API feasibility (current)
 
-- [x] Confirm standalone web platform plus AI Content Studio integration.
+- [x] Confirm Social Hub as a native module inside AI Content Studio.
 - [x] Confirm agency/client-workspace use case.
 - [x] Define multi-tenant architecture and per-target publishing model.
 - [ ] Register/verify developer applications and business eligibility for all seven networks.
@@ -15,8 +15,8 @@ This roadmap separates planned work from verified implementation. Nothing below 
 
 ## Milestone 1 — Foundation
 
-- [x] Scaffold standalone Next.js web application under `social-hub/` in the existing repository, preserving the Electron desktop app.
-- [ ] Decide whether to split Social Hub into a dedicated repository before production deployment.
+- [x] Add Social Hub navigation and native React module inside the existing Electron desktop app.
+- [ ] Keep Social Hub in the existing AI Content Studio repository; use a hosted API only for secure multi-user and publishing services.
 - [ ] Add API and background-worker workspaces.
 - [ ] Set up CI, linting, unit tests, migrations and Docker development environment.
 - [x] Add a TypeScript type-check script to the web app package (execution still needs local verification).
@@ -67,7 +67,7 @@ This roadmap separates planned work from verified implementation. Nothing below 
 
 ## Milestone 6 — Desktop integration and production hardening
 
-- [ ] Add Social Hub sign-in/connect experience to AI Content Studio.
+- [ ] Connect the in-app Social Hub module to the hosted API using short-lived authenticated sessions.
 - [ ] Send generated content to a chosen client workspace as a draft.
 - [ ] Open Social Hub calendar/posts from the desktop app.
 - [ ] Production monitoring, backups, restore drills, rate-limit dashboards and incident runbooks.
@@ -85,6 +85,6 @@ This roadmap separates planned work from verified implementation. Nothing below 
 
 - Existing desktop repository: `madcraves/ai-content-studio`, Electron + React + TypeScript + SQLite.
 - Social Hub architecture, roadmap and desktop integration contract are committed on branch `feature/social-hub-foundation`.
-- A standalone Next.js dashboard preview exists at `social-hub/` with responsive agency UI, sample client cards, local add-client interaction and composer preview.
+- A native Social Hub module now appears in the existing desktop sidebar. It includes demo client workspaces, a seven-platform catalogue, a local composer and session-only drafts.
 - Dashboard data is currently in-memory demo data; there is no database persistence, authentication, API, OAuth connection or live publishing.
-- Build/type-check has not yet been executed in a local Node.js environment; verify before treating this scaffold as tested.
+- The desktop app build/type-check has not yet been executed after these changes. The Social Hub preview is not production-ready.
