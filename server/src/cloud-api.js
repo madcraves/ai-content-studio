@@ -83,7 +83,13 @@ export async function handleCloudApi(request, response, pathname, requestId) {
   ]);
   const accountMatch = route.match(/^\/api\/v1\/cloud\/workspaces\/([0-9a-f-]{36})\/accounts$/i);
   const disconnectMatch = route.match(/^\/api\/v1\/cloud\/connections\/([0-9a-f-]{36})$/i);
-  if (!supported.has(route) && !accountMatch && !disconnectMatch) return false;
+  if (!supported.has(route) && !accountMatch && !disconnectMatch) {
+    if (route === "/api/v1/auth/login" || route === "/api/v1/auth/refresh") {
+      if (request.method !== "POST") { response.setHeader("allow", "POST"); send(response, 405, { error: "method_not_allowed" }, requestId); return true; }
+      send(response, 410, { error: "password_authentication_disabled" }, requestId); return true;
+    }
+    return false;
+  }
 
   if (route === "/api/v1/device/register") {
     return registerDevice(request, response, requestId, readJson, send);
