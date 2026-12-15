@@ -70,6 +70,13 @@ declare global {
     uploadSocialMedia: (clientId: number) => Promise<any[]>;
     deleteSocialMedia: (id: number) => Promise<any>;
     listSocialAccounts: (clientId: number) => Promise<Array<{ id: number; client_id: number; platform: string; external_account_id: string; account_name: string; account_type: string; status: string; granted_scopes: string[]; connected_at?: string | null; token_expires_at?: string | null; last_error?: string | null }>>;
+    getSocialCloudStatus: () => Promise<{ connected: boolean; email: string }>;
+    loginSocialCloud: (input: { email: string; password: string }) => Promise<{ connected: boolean; email: string }>;
+    logoutSocialCloud: () => Promise<{ connected: boolean }>;
+    syncSocialCloudClient: (clientId: number) => Promise<{ id: string; local_workspace_id: number; name: string; category: string }>;
+    listCloudSocialAccounts: (clientId: number) => Promise<Array<{ id: string; platform: string; external_account_id: string; account_name: string; account_type: string; status: string; granted_scopes: string[]; connected_at?: string | null; token_expires_at?: string | null; last_error?: string | null }>>;
+    connectMetaAccount: (clientId: number) => Promise<{ opened: boolean; expires_in: number }>;
+    disconnectCloudSocialAccount: (connectionId: string) => Promise<{ ok: boolean; disconnected: boolean }>;
     listSocialDrafts: (clientId?: number) => Promise<Array<{ id: number; client_id: number; caption: string; channels: string[]; media_ids?: number[]; targets: Array<{ id: number; draft_id: number; platform: string; caption: string; status: string; remote_post_id?: string | null; error_message?: string | null; published_at?: string | null }>; status: string; scheduled_at?: string | null; created_at: string; updated_at: string }>>;
     saveSocialDraft: (input: { clientId: number; caption: string; channels: string[]; targetCaptions?: Record<string, string>; mediaIds?: number[]; scheduledAt?: string | null }) => Promise<any>;
     updateSocialDraft: (input: { id: number; clientId: number; caption: string; channels: string[]; targetCaptions?: Record<string, string>; mediaIds?: number[]; scheduledAt?: string | null }) => Promise<any>;
