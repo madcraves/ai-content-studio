@@ -254,7 +254,7 @@ export async function handleMetaOAuth(request, response, pathname, requestId) {
           const saved = await client.query(
             `INSERT INTO social_connections
               (agency_id, workspace_id, platform, external_account_id, account_name, account_type, status, granted_scopes, token_expires_at, connected_at, updated_at)
-             VALUES ($1,$2,$3,$4,$5,$6,'connected',$7,now() + interval '60 days',now(),now())
+             VALUES ($1,$2,$3,$4,$5,$6,'connected',$7,$8,now(),now())
              ON CONFLICT (agency_id, platform, external_account_id) DO UPDATE SET
               workspace_id = EXCLUDED.workspace_id, account_name = EXCLUDED.account_name,
               account_type = EXCLUDED.account_type, status = 'connected',
