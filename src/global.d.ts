@@ -70,7 +70,7 @@ declare global {
     uploadSocialMedia: (clientId: number) => Promise<any[]>;
     deleteSocialMedia: (id: number) => Promise<any>;
     listSocialAccounts: (clientId: number) => Promise<Array<{ id: number; client_id: number; platform: string; external_account_id: string; account_name: string; account_type: string; status: string; granted_scopes: string[]; connected_at?: string | null; token_expires_at?: string | null; last_error?: string | null }>>;
-    getSocialCloudStatus: () => Promise<{ connected: boolean; email: string }>;
+    getSocialCloudStatus: () => Promise<{ connected: boolean; email: string; deviceId?: string }>;
     syncSocialCloudClient: (clientId: number) => Promise<{ id: string; local_workspace_id: number; name: string; category: string }>;
     listCloudSocialAccounts: (clientId: number) => Promise<Array<{ id: string; platform: string; external_account_id: string; account_name: string; account_type: string; status: string; granted_scopes: string[]; connected_at?: string | null; token_expires_at?: string | null; last_error?: string | null }>>;
     connectMetaAccount: (clientId: number) => Promise<{ opened: boolean; expires_in: number }>;
