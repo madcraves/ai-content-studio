@@ -21,3 +21,33 @@
 }
 .social-target-chip strong { font-size: 11px; }
 .social-target-chip small { font-size: 10px; opacity: .72; }
+
+
+.social-platform-overrides {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+.social-select-label small {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+  opacity: .7;
+}
+.social-override-field {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+.social-override-field strong { font-size: 12px; }
+.social-override-field textarea {
+  width: 100%;
+  min-height: 70px;
+  resize: vertical;
+  border: 1px solid var(--border-color, #d7dce3);
+  border-radius: 9px;
+  padding: 10px 12px;
+  color: inherit;
+  background: var(--input-background, transparent);
+  font: inherit;
+}
