@@ -84,9 +84,9 @@ small{color:#536174}
 <body><main>
 <h1>Supabase connection test</h1>
 <p>Enter the admin token configured in Hostinger. It is sent only in an HTTPS authorization header and is not saved in this page.</p>
-<form id="check-form">
+<form id="check-form" autocomplete="off">
 <label for="token">Social API Admin Token</label>
-<input id="token" type="password" autocomplete="off" required>
+<input id="token" type="text" name="social_api_admin_token" autocomplete="off" autocapitalize="off" spellcheck="false" required style="-webkit-text-security:disc">
 <button id="submit" type="submit">Verify Connection</button>
 </form>
 <div id="result" role="status" aria-live="polite"></div>
