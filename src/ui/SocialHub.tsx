@@ -46,7 +46,7 @@ export default function SocialHub() {
   useEffect(() => {
     let alive = true;
     window.studio.getSocialCloudStatus()
-      .then((status) => { if (alive) { setCloudStatus(status); setCloudEmail(status.email || ""); } })
+      .then((status) => { if (alive) { setCloudStatus(status); } })
       .catch(() => undefined);
     return () => { alive = false; };
   }, []);
