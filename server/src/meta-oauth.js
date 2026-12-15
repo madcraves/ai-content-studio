@@ -235,6 +235,10 @@ export async function handleMetaOAuth(request, response, pathname, requestId) {
     const longToken = await longResponse.json().catch(() => ({}));
     if (!longResponse.ok || !longToken.access_token) throw new Error("meta_long_lived_token_exchange_failed");
 
+    const permissionData = await graph("me/permissions", longToken.access_token);
+    const grantedScopes = (Array.isArray(permissionData.data) ? permissionData.data : [])
+      .filter((permission) => permission.status === "granted")
+      .map((permission) => permission.permission);
     const pages = await graph("me/accounts?fields=id,name,access_token,instagram_business_account{id,username}", longToken.access_token);
     const connected = [];
     const client = await pool.connect();
@@ -257,7 +261,7 @@ export async function handleMetaOAuth(request, response, pathname, requestId) {
               granted_scopes = EXCLUDED.granted_scopes, token_expires_at = EXCLUDED.token_expires_at,
               connected_at = now(), last_error = NULL, updated_at = now()
              RETURNING id`,
-            [oauthState.agency_id, oauthState.workspace_id, target.platform, target.id, target.name, target.type, REQUIRED_SCOPES],
+            [oauthState.agency_id, oauthState.workspace_id, target.platform, target.id, target.name, target.type, grantedScopes, Number.isFinite(Number(longToken.expires_in)) ? new Date(Date.now() + Number(longToken.expires_in) * 1000) : null],
           );
           const encrypted = encryptToken(page.access_token);
           await client.query(
