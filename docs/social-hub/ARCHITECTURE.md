@@ -28,6 +28,7 @@ Agency is the tenant boundary. Each agency can contain multiple client workspace
 
 Core entities:
 - Agency, User, Membership, Role
+- The desktop SQLite connection cache stores only social profile metadata (platform, external profile ID/name/type, granted scopes, status and expiry metadata). It must never contain access tokens, refresh tokens, client secrets or authorization codes.
 - ClientWorkspace, Brand
 - SocialConnection, SocialProfile, OAuthCredential
 - MediaAsset, ContentPost, PostTarget, PublishingJob, PublishAttempt
