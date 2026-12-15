@@ -15,8 +15,11 @@ This roadmap separates planned work from verified implementation. Nothing below 
 
 ## Milestone 1 — Foundation
 
-- [ ] Create standalone Social Hub repository and web/API/worker workspace.
-- [ ] Set up CI, linting, type-checking, unit tests, migrations and Docker development environment.
+- [x] Scaffold standalone Next.js web application under `social-hub/` in the existing repository, preserving the Electron desktop app.
+- [ ] Decide whether to split Social Hub into a dedicated repository before production deployment.
+- [ ] Add API and background-worker workspaces.
+- [ ] Set up CI, linting, unit tests, migrations and Docker development environment.
+- [x] Add a TypeScript type-check script to the web app package (execution still needs local verification).
 - [ ] Implement authentication, agency, client workspace, brand, memberships and role-based access.
 - [ ] Add audit log and tenant-isolation integration tests.
 - [ ] Add media upload service and private object storage.
@@ -81,5 +84,7 @@ This roadmap separates planned work from verified implementation. Nothing below 
 ## Current verified status
 
 - Existing desktop repository: `madcraves/ai-content-studio`, Electron + React + TypeScript + SQLite.
-- Social Hub architecture and roadmap are being added on branch `feature/social-hub-foundation`.
-- No Social Hub runtime code, OAuth connection or publishing adapter has been implemented or tested yet.
+- Social Hub architecture, roadmap and desktop integration contract are committed on branch `feature/social-hub-foundation`.
+- A standalone Next.js dashboard preview exists at `social-hub/` with responsive agency UI, sample client cards, local add-client interaction and composer preview.
+- Dashboard data is currently in-memory demo data; there is no database persistence, authentication, API, OAuth connection or live publishing.
+- Build/type-check has not yet been executed in a local Node.js environment; verify before treating this scaffold as tested.
