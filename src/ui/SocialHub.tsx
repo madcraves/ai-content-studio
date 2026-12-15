@@ -44,6 +44,30 @@ export default function SocialHub() {
     if (!id) { setDrafts([]); return; }
     setDrafts(await window.studio.listSocialDrafts(id));
   }, []);
+
+  useEffect(() => {
+    let alive = true;
+    window.studio.getSocialCloudStatus()
+      .then((status) => { if (alive) { setCloudStatus(status); setCloudEmail(status.email || ""); } })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    window.studio.listSocialClients().then((rows) => {
+      if (!alive) return;
+      setClients(rows);
+      setClientId(rows[0]?.id ?? null);
+    }).catch((error: any) => setNotice(error?.message || "Unable to load client workspaces."))
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    void refreshDrafts(clientId).catch((error: any) => setNotice(error?.message || "Unable to load drafts."));
+  }, [clientId, refreshDrafts]);
+
   useEffect(() => {
     let alive = true;
     if (!clientId) { setAccounts([]); return; }
