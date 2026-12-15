@@ -4,6 +4,7 @@ import { createSupabaseAdminClient } from "../db.js";
 import pg from "pg";
 import { runMigrations } from "./migrate.js";
 import { handleMetaOAuth } from "./meta-oauth.js";
+import { handleCloudApi } from "./cloud-api.js";
 const { Pool } = pg;
 
 const serviceName = "MadCraves Social API";
@@ -56,6 +57,10 @@ export function createSocialApiServer() {
         error: "bad_request",
         request_id: request.requestId,
       });
+    }
+
+    if (pathname.startsWith("/api/v1/auth/") || pathname.startsWith("/api/v1/cloud/")) {
+      if (await handleCloudApi(request, response, pathname, request.requestId)) return;
     }
 
     if (pathname === "/api/v1/oauth/meta/start" || pathname === "/api/v1/oauth/meta/callback") {
