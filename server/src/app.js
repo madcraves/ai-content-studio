@@ -1,6 +1,8 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { createSupabaseAdminClient } from "../db.js";
+import pg from "pg";
+const { Pool } = pg;
 
 const serviceName = "MadCraves Social API";
 const serviceVersion = "0.4.0";
@@ -8,6 +10,7 @@ const healthPaths = new Set(["/", "/health", "/api/v1/health"]);
 const supabaseCheckPath = "/api/v1/admin/supabase-check";
 const supabaseCheckFallbackPath = "/admin/supabase-check/verify";
 const supabaseCheckUiPath = "/admin/supabase-check";
+const postgresCheckPath = "/admin/database-check/verify";
 
 function sendJson(request, response, statusCode, payload) {
   const body = JSON.stringify(payload);
@@ -107,9 +110,20 @@ document.getElementById("check-form").addEventListener("submit", async (event) =
       credentials: "same-origin"
     });
     const body = await response.json();
-    result.textContent = response.ok && body.status === "connected"
-      ? "SUCCESS: Supabase is connected."
-      : "Test failed: " + (body.error || body.status || "unknown_error") + " (HTTP " + response.status + ")";
+    if (!response.ok || body.status !== "connected") {
+      result.textContent = "Supabase Auth failed: " + (body.error || body.status || "unknown_error") + " (HTTP " + response.status + ")";
+      return;
+    }
+    const databaseResponse = await fetch("/admin/database-check/verify", {
+      method: "GET",
+      headers: { "Authorization": "Bearer " + token },
+      cache: "no-store",
+      credentials: "same-origin"
+    });
+    const database = await databaseResponse.json();
+    result.textContent = "Supabase Auth: CONNECTED\nPostgreSQL: " + (database.status || "unknown") +
+      (database.migrations_applied !== undefined ? "\nMigrations applied: " + database.migrations_applied : "") +
+      (database.error ? "\nDetails: " + database.error : "");
   } catch {
     result.textContent = "Could not reach the API. Check deployment and try again.";
   } finally {
@@ -178,6 +192,22 @@ document.getElementById("check-form").addEventListener("submit", async (event) =
       }
     }
 
+    if (pathname === postgresCheckPath) {
+      if (!hasValidAdminToken(request)) return sendJson(request, response, 401, { error: "unauthorized", request_id: request.requestId });
+      if (!process.env.DATABASE_URL) return sendJson(request, response, 503, { ok: false, database: "postgresql", status: "not_configured", error: "database_url_not_configured", request_id: request.requestId });
+      const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.PGSSL === "true" ? { rejectUnauthorized: process.env.PGSSL_REJECT_UNAUTHORIZED !== "false" } : undefined, max: 1, connectionTimeoutMillis: 8000, idleTimeoutMillis: 1000 });
+      try {
+        const result = await pool.query("SELECT to_regclass('public.schema_migrations') IS NOT NULL AS migrations_table_exists");
+        let migrationsApplied = 0;
+        if (result.rows[0].migrations_table_exists) {
+          const migrationResult = await pool.query("SELECT count(*)::int AS count FROM public.schema_migrations");
+          migrationsApplied = migrationResult.rows[0].count;
+        }
+        return sendJson(request, response, 200, { ok: true, database: "postgresql", status: "connected", migrations_table_exists: result.rows[0].migrations_table_exists, migrations_applied: migrationsApplied, request_id: request.requestId });
+      } catch {
+        return sendJson(request, response, 502, { ok: false, database: "postgresql", status: "connection_failed", error: "postgresql_unavailable", request_id: request.requestId });
+      } finally { await pool.end(); }
+    }
     return sendJson(request, response, 404, {
       error: "not_found",
       request_id: request.requestId,
