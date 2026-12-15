@@ -110,9 +110,20 @@ document.getElementById("check-form").addEventListener("submit", async (event) =
       credentials: "same-origin"
     });
     const body = await response.json();
-    result.textContent = response.ok && body.status === "connected"
-      ? "SUCCESS: Supabase is connected."
-      : "Test failed: " + (body.error || body.status || "unknown_error") + " (HTTP " + response.status + ")";
+    if (!response.ok || body.status !== "connected") {
+      result.textContent = "Supabase Auth failed: " + (body.error || body.status || "unknown_error") + " (HTTP " + response.status + ")";
+      return;
+    }
+    const databaseResponse = await fetch("/admin/database-check/verify", {
+      method: "GET",
+      headers: { "Authorization": "Bearer " + token },
+      cache: "no-store",
+      credentials: "same-origin"
+    });
+    const database = await databaseResponse.json();
+    result.textContent = "Supabase Auth: CONNECTED\nPostgreSQL: " + (database.status || "unknown") +
+      (database.migrations_applied !== undefined ? "\nMigrations applied: " + database.migrations_applied : "") +
+      (database.error ? "\nDetails: " + database.error : "");
   } catch {
     result.textContent = "Could not reach the API. Check deployment and try again.";
   } finally {
