@@ -34,7 +34,10 @@ This roadmap separates planned work from verified implementation. Nothing below 
 
 ## Milestone 2 — Social account connections
 
-- [ ] Implement OAuth connection framework with state, PKCE, encrypted token storage and refresh.
+- [x] Add client-scoped social profile metadata cache in SQLite; credential fields are deliberately excluded.
+- [x] Expose read-only account profile metadata to the renderer through licensed IPC.
+- [x] Add per-client account overview with connection state, profile type and granted-scope display.
+- [ ] Implement hosted OAuth connection framework with state, PKCE, encrypted server-side token storage and refresh.
 - [ ] Add account discovery and connection health.
 - [ ] Integrate Meta Pages and eligible Instagram professional accounts.
 - [ ] Add LinkedIn organization/member account support where approved.
