@@ -52,7 +52,7 @@ Do not remove that folder if you want to keep the portable app's sites, articles
 - WordPress draft submission
 - Article library and dashboard
 - Basic schedule storage and due notifications (confirmation-first; no unattended publishing)
-- Native Social Hub section in the desktop app (early UI preview; no live social connections or publishing yet)
+- Native Social Hub module with persistent local client workspaces and social post drafts (no live social connections or publishing yet)
 - Provider key encryption using Electron `safeStorage` when available
 
 ## Run in development
@@ -77,7 +77,7 @@ The payload includes title, HTML content, excerpt, draft status, slug and common
 
 ## Social Hub module
 
-Social Hub is being built directly into this desktop application, not as a separate app. Open **Social Hub** from the left navigation to manage client workspaces and prepare multi-platform post drafts. The current screen is a temporary in-memory preview; real account connections, cloud persistence, scheduling and publishing are still under development. Never enter social account passwords or tokens into the preview.
+Social Hub is being built directly into this desktop application, not as a separate app. Open **Social Hub** from the left navigation to manage client workspaces and prepare multi-platform post drafts. Client workspaces and drafts are stored in the existing local SQLite database. Cloud sync, real account connections, approvals, scheduling and publishing are still under development. Never enter social account passwords or tokens into the preview.
 
 ## V1 limitations / next engineering tasks
 This is a development starter, not yet a signed, fully QA-tested production release:
