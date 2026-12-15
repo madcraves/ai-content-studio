@@ -90,8 +90,23 @@ export class Database {
         UNIQUE(client_id, platform, external_account_id)
       );
       CREATE INDEX IF NOT EXISTS idx_social_accounts_client ON social_accounts(client_id, platform);
+      CREATE TABLE IF NOT EXISTS social_media_assets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id INTEGER NOT NULL,
+        original_filename TEXT NOT NULL,
+        stored_path TEXT NOT NULL UNIQUE,
+        mime_type TEXT NOT NULL,
+        file_size_bytes INTEGER NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (client_id) REFERENCES social_clients(id) ON DELETE CASCADE
+      );
+      CREATE INDEX IF NOT EXISTS idx_social_media_client ON social_media_assets(client_id, created_at DESC);
+
     `);
     const socialDraftColumns = this.db.prepare("PRAGMA table_info(social_drafts)").all() as any[];
+    if (!socialDraftColumns.some((column) => column.name === "media_ids")) {
+      this.db.exec("ALTER TABLE social_drafts ADD COLUMN media_ids TEXT NOT NULL DEFAULT '[]'");
+    }
     if (!socialDraftColumns.some((column) => column.name === "scheduled_at")) {
       this.db.exec("ALTER TABLE social_drafts ADD COLUMN scheduled_at TEXT");
     }
@@ -793,6 +808,7 @@ export class Database {
     return (rows as any[]).map((row) => ({
       ...row,
       channels: this.safeJsonArray(row.channels),
+      media_ids: this.safeJsonArray(row.media_ids),
       targets: this.getSocialDraftTargets(Number(row.id)),
     }));
   }
@@ -807,6 +823,16 @@ export class Database {
     return date.toISOString();
   }
 
+  private normalizeSocialMediaIds(value: unknown, clientId: number): number[] {
+    const ids = Array.isArray(value) ? [...new Set(value.map(Number))] : [];
+    if (ids.some((id) => !Number.isInteger(id) || id <= 0)) throw new Error("Invalid media selection.");
+    for (const id of ids) {
+      const asset = this.db.prepare("SELECT id FROM social_media_assets WHERE id = ? AND client_id = ?").get(id, clientId);
+      if (!asset) throw new Error("Selected media does not belong to this client workspace.");
+    }
+    return ids;
+  }
+
   saveSocialDraft(input: any): any {
     const clientId = Number(input?.clientId);
     const caption = typeof input?.caption === "string" ? input.caption.trim() : "";
@@ -817,7 +843,8 @@ export class Database {
     if (!caption || caption.length > 10000) throw new Error("Post caption is required and must be 10,000 characters or fewer.");
     if (!channels.length || channels.some((channel) => !allowed.includes(channel))) throw new Error("Choose at least one supported social platform.");
     const save = this.db.transaction(() => {
-      const result = this.db.prepare("INSERT INTO social_drafts (client_id, caption, channels, status, scheduled_at) VALUES (?, ?, ?, ?, ?)").run(clientId, caption, JSON.stringify(channels), scheduledAt ? "scheduled" : "draft", scheduledAt);
+      const mediaIds = this.normalizeSocialMediaIds(input?.mediaIds, clientId);
+      const result = this.db.prepare("INSERT INTO social_drafts (client_id, caption, channels, status, scheduled_at, media_ids) VALUES (?, ?, ?, ?, ?, ?)").run(clientId, caption, JSON.stringify(channels), scheduledAt ? "scheduled" : "draft", scheduledAt, JSON.stringify(mediaIds));
       const draftId = Number(result.lastInsertRowid);
       const insertTarget = this.db.prepare("INSERT INTO social_draft_targets (draft_id, platform, caption, status) VALUES (?, ?, ?, 'draft')");
       const rawTargetCaptions: unknown = input?.targetCaptions;
@@ -866,8 +893,9 @@ export class Database {
         ? Object.fromEntries(Object.entries(rawTargetCaptions as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === "string"))
         : {};
     const save = this.db.transaction(() => {
-      this.db.prepare("UPDATE social_drafts SET caption = ?, channels = ?, status = ?, scheduled_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
-        .run(caption, JSON.stringify(channels), scheduledAt ? "scheduled" : "draft", scheduledAt, id);
+      const mediaIds = this.normalizeSocialMediaIds(input?.mediaIds, clientId);
+      this.db.prepare("UPDATE social_drafts SET caption = ?, channels = ?, status = ?, scheduled_at = ?, media_ids = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+        .run(caption, JSON.stringify(channels), scheduledAt ? "scheduled" : "draft", scheduledAt, JSON.stringify(mediaIds), id);
       this.db.prepare("DELETE FROM social_draft_targets WHERE draft_id = ?").run(id);
       const insertTarget = this.db.prepare("INSERT INTO social_draft_targets (draft_id, platform, caption, status) VALUES (?, ?, ?, 'draft')");
       for (const platform of channels) {
@@ -885,6 +913,7 @@ export class Database {
     return row ? {
       ...row,
       channels: this.safeJsonArray(row.channels),
+      media_ids: this.safeJsonArray(row.media_ids),
       targets: this.getSocialDraftTargets(id),
     } : null;
   }
@@ -892,6 +921,61 @@ export class Database {
   deleteSocialDraft(id: number): any {
     if (!Number.isInteger(id) || id <= 0) throw new Error("Invalid draft.");
     return this.db.prepare("DELETE FROM social_drafts WHERE id = ?").run(id);
+  }
+
+  // --------------------------------------------------
+  // Social Hub: local media asset metadata
+  // --------------------------------------------------
+
+  listSocialMedia(clientId: number): any[] {
+    if (!Number.isInteger(clientId) || clientId <= 0 || !this.getSocialClient(clientId)) {
+      throw new Error("Client workspace not found.");
+    }
+    return this.db.prepare(`
+      SELECT id, client_id, original_filename, mime_type, file_size_bytes, created_at
+      FROM social_media_assets
+      WHERE client_id = ?
+      ORDER BY created_at DESC, id DESC
+    `).all(clientId) as any[];
+  }
+
+  getSocialMediaAsset(id: number): any {
+    if (!Number.isInteger(id) || id <= 0) return null;
+    return this.db.prepare("SELECT * FROM social_media_assets WHERE id = ?").get(id) as any;
+  }
+
+  addSocialMedia(input: any): any {
+    const clientId = Number(input?.clientId);
+    const filename = typeof input?.originalFilename === "string" ? input.originalFilename.trim() : "";
+    const storedPath = typeof input?.storedPath === "string" ? input.storedPath.trim() : "";
+    const mimeType = typeof input?.mimeType === "string" ? input.mimeType.trim().toLowerCase() : "";
+    const fileSize = Number(input?.fileSizeBytes);
+    if (!Number.isInteger(clientId) || clientId <= 0 || !this.getSocialClient(clientId)) throw new Error("Client workspace not found.");
+    if (!filename || filename.length > 255 || !storedPath || !mimeType || !Number.isSafeInteger(fileSize) || fileSize <= 0) {
+      throw new Error("Invalid media asset metadata.");
+    }
+    const result = this.db.prepare(`
+      INSERT INTO social_media_assets (client_id, original_filename, stored_path, mime_type, file_size_bytes)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(clientId, filename, storedPath, mimeType, fileSize);
+    return this.getSocialMediaAsset(Number(result.lastInsertRowid));
+  }
+
+  deleteSocialMedia(id: number): any {
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Invalid media asset.");
+    const remove = this.db.transaction(() => {
+      const asset = this.getSocialMediaAsset(id);
+      if (!asset) return null;
+      const drafts = this.db.prepare("SELECT id, media_ids FROM social_drafts WHERE client_id = ?").all(asset.client_id) as any[];
+      const updateDraft = this.db.prepare("UPDATE social_drafts SET media_ids = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
+      for (const draft of drafts) {
+        const ids = this.safeJsonArray(draft.media_ids).map(Number).filter((mediaId) => mediaId !== id);
+        updateDraft.run(JSON.stringify(ids), draft.id);
+      }
+      this.db.prepare("DELETE FROM social_media_assets WHERE id = ?").run(id);
+      return asset;
+    });
+    return remove();
   }
 
   // --------------------------------------------------

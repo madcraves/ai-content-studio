@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  dialog,
   ipcMain,
   safeStorage,
   net,
@@ -654,7 +655,9 @@ ipcMain.handle("social:clients:delete", (_event, id) => {
   requireValidLicense();
   const clientId = Number(id);
   if (!Number.isInteger(clientId) || clientId <= 0) throw new Error("Invalid client workspace.");
-  return db.deleteSocialClient(clientId);
+  const result = db.deleteSocialClient(clientId);
+  fs.rmSync(path.join(app.getPath("userData"), "social-media", String(clientId)), { recursive: true, force: true });
+  return result;
 });
 
 ipcMain.handle("social:accounts:list", (_event, clientId) => {
@@ -662,6 +665,67 @@ ipcMain.handle("social:accounts:list", (_event, clientId) => {
   const id = Number(clientId);
   if (!Number.isInteger(id) || id <= 0) throw new Error("Choose a valid client workspace.");
   return db.listSocialAccounts(id);
+});
+
+
+ipcMain.handle("social:media:list", async (_event, clientId) => {
+  requireValidLicense();
+  const id = Number(clientId);
+  const rows = db.listSocialMedia(id);
+  return rows.map((asset: any) => {
+    const stored = db.getSocialMediaAsset(Number(asset.id));
+    const preview = stored && stored.file_size_bytes <= 5 * 1024 * 1024 && String(stored.mime_type).startsWith("image/")
+      ? `data:${stored.mime_type};base64,${fs.readFileSync(stored.stored_path).toString("base64")}`
+      : null;
+    return { ...asset, preview };
+  });
+});
+
+ipcMain.handle("social:media:upload", async (_event, clientId) => {
+  requireValidLicense();
+  const id = Number(clientId);
+  if (!Number.isInteger(id) || id <= 0 || !db.getSocialClient(id)) throw new Error("Choose a valid client workspace.");
+  const selection = await dialog.showOpenDialog(win!, {
+    title: "Add media to Social Hub",
+    properties: ["openFile", "multiSelections"],
+    filters: [{ name: "Social media", extensions: ["jpg", "jpeg", "png", "webp", "gif", "mp4", "webm", "mov"] }],
+  });
+  if (selection.canceled || !selection.filePaths.length) return [];
+  const mediaRoot = path.join(app.getPath("userData"), "social-media", String(id));
+  fs.mkdirSync(mediaRoot, { recursive: true });
+  const allowed = new Map([
+    [".jpg", "image/jpeg"], [".jpeg", "image/jpeg"], [".png", "image/png"],
+    [".webp", "image/webp"], [".gif", "image/gif"], [".mp4", "video/mp4"],
+    [".webm", "video/webm"], [".mov", "video/quicktime"],
+  ]);
+  const added: any[] = [];
+  for (const sourcePath of selection.filePaths) {
+    const stat = fs.statSync(sourcePath);
+    if (!stat.isFile() || stat.size <= 0 || stat.size > 100 * 1024 * 1024) throw new Error("Each media file must be 100 MB or smaller.");
+    const extension = path.extname(sourcePath).toLowerCase();
+    const mimeType = allowed.get(extension);
+    if (!mimeType) throw new Error("Unsupported media file type.");
+    const safeName = path.basename(sourcePath).replace(/[^a-zA-Z0-9._-]/g, "_").slice(-150);
+    const storedPath = path.join(mediaRoot, `${Date.now()}-${Math.random().toString(36).slice(2, 9)}-${safeName}`);
+    fs.copyFileSync(sourcePath, storedPath, fs.constants.COPYFILE_EXCL);
+    try {
+      const asset = db.addSocialMedia({ clientId: id, originalFilename: path.basename(sourcePath), storedPath, mimeType, fileSizeBytes: stat.size });
+      added.push(asset);
+    } catch (error) {
+      fs.rmSync(storedPath, { force: true });
+      throw error;
+    }
+  }
+  return added;
+});
+
+ipcMain.handle("social:media:delete", (_event, id) => {
+  requireValidLicense();
+  const asset = db.getSocialMediaAsset(Number(id));
+  if (!asset) throw new Error("Media asset not found.");
+  db.deleteSocialMedia(Number(id));
+  fs.rmSync(asset.stored_path, { force: true });
+  return { ok: true };
 });
 
 ipcMain.handle("social:drafts:list", (_event, clientId) => {
