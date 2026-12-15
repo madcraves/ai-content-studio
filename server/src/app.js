@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { createSupabaseAdminClient } from "../db.js";
 import pg from "pg";
 import { runMigrations } from "./migrate.js";
+import { handleMetaOAuth } from "./meta-oauth.js";
 const { Pool } = pg;
 
 const serviceName = "MadCraves Social API";
@@ -55,6 +56,10 @@ export function createSocialApiServer() {
         error: "bad_request",
         request_id: request.requestId,
       });
+    }
+
+    if (pathname === "/api/v1/oauth/meta/start" || pathname === "/api/v1/oauth/meta/callback") {
+      if (await handleMetaOAuth(request, response, pathname, request.requestId)) return;
     }
 
     if (request.method !== "GET" && request.method !== "HEAD" && !(request.method === "POST" && pathname === postgresMigratePath)) {
