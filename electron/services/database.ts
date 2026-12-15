@@ -822,6 +822,16 @@ export class Database {
     return date.toISOString();
   }
 
+  private normalizeSocialMediaIds(value: unknown, clientId: number): number[] {
+    const ids = Array.isArray(value) ? [...new Set(value.map(Number))] : [];
+    if (ids.some((id) => !Number.isInteger(id) || id <= 0)) throw new Error("Invalid media selection.");
+    for (const id of ids) {
+      const asset = this.db.prepare("SELECT id FROM social_media_assets WHERE id = ? AND client_id = ?").get(id, clientId);
+      if (!asset) throw new Error("Selected media does not belong to this client workspace.");
+    }
+    return ids;
+  }
+
   saveSocialDraft(input: any): any {
     const clientId = Number(input?.clientId);
     const caption = typeof input?.caption === "string" ? input.caption.trim() : "";
@@ -832,7 +842,8 @@ export class Database {
     if (!caption || caption.length > 10000) throw new Error("Post caption is required and must be 10,000 characters or fewer.");
     if (!channels.length || channels.some((channel) => !allowed.includes(channel))) throw new Error("Choose at least one supported social platform.");
     const save = this.db.transaction(() => {
-      const result = this.db.prepare("INSERT INTO social_drafts (client_id, caption, channels, status, scheduled_at) VALUES (?, ?, ?, ?, ?)").run(clientId, caption, JSON.stringify(channels), scheduledAt ? "scheduled" : "draft", scheduledAt);
+      const mediaIds = this.normalizeSocialMediaIds(input?.mediaIds, clientId);
+      const result = this.db.prepare("INSERT INTO social_drafts (client_id, caption, channels, status, scheduled_at, media_ids) VALUES (?, ?, ?, ?, ?, ?)").run(clientId, caption, JSON.stringify(channels), scheduledAt ? "scheduled" : "draft", scheduledAt, JSON.stringify(mediaIds));
       const draftId = Number(result.lastInsertRowid);
       const insertTarget = this.db.prepare("INSERT INTO social_draft_targets (draft_id, platform, caption, status) VALUES (?, ?, ?, 'draft')");
       const rawTargetCaptions: unknown = input?.targetCaptions;
