@@ -62,6 +62,13 @@ declare global {
     activateLicense: (code: string) => Promise<LicenseStatus>;
 
     dashboard: () => Promise<DashboardStats>;
+    listSocialClients: () => Promise<Array<{ id: number; name: string; category: string; draft_count?: number }>>;
+    addSocialClient: (input: { name: string; category?: string }) => Promise<any>;
+    updateSocialClient: (input: { id: number; name: string; category?: string }) => Promise<any>;
+    deleteSocialClient: (id: number) => Promise<any>;
+    listSocialDrafts: (clientId?: number) => Promise<Array<{ id: number; client_id: number; caption: string; channels: string[]; status: string; created_at: string; updated_at: string }>>;
+    saveSocialDraft: (input: { clientId: number; caption: string; channels: string[] }) => Promise<any>;
+    deleteSocialDraft: (id: number) => Promise<any>;
     listSites: () => Promise<Website[]>;
     addSite: (site: Partial<Website>) => Promise<any>;
     deleteSite: (id: number) => Promise<any>;
