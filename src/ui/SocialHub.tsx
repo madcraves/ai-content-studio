@@ -28,8 +28,6 @@ export default function SocialHub() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [cloudStatus, setCloudStatus] = useState<{ connected: boolean; email: string }>({ connected: false, email: "" });
-  const [cloudEmail, setCloudEmail] = useState("");
-  const [cloudPassword, setCloudPassword] = useState("");
   const [cloudBusy, setCloudBusy] = useState(false);
   const [category, setCategory] = useState("");
   const [tab, setTab] = useState("Overview");
@@ -94,28 +92,6 @@ export default function SocialHub() {
       .finally(() => { if (alive) setMediaLoading(false); });
     return () => { alive = false; };
   }, [clientId]);
-
-  async function signInCloud(event: React.FormEvent) {
-    event.preventDefault();
-    if (!cloudEmail.trim() || !cloudPassword || cloudBusy) return;
-    setCloudBusy(true); setNotice("");
-    try {
-      const status = await window.studio.loginSocialCloud({ email: cloudEmail.trim(), password: cloudPassword });
-      setCloudStatus(status); setCloudPassword("");
-      if (clientId) setAccounts(await window.studio.listCloudSocialAccounts(clientId) as SocialAccount[]);
-      setNotice("Signed in to MadCraves Social Hub cloud.");
-    } catch (error: any) { setNotice(error?.message || "Social Hub sign-in failed."); }
-    finally { setCloudBusy(false); }
-  }
-
-  async function signOutCloud() {
-    try {
-      await window.studio.logoutSocialCloud();
-      setCloudStatus({ connected: false, email: "" });
-      setAccounts(clientId ? await window.studio.listSocialAccounts(clientId) as SocialAccount[] : []);
-      setNotice("Signed out from Social Hub cloud. Local drafts and media remain on this computer.");
-    } catch (error: any) { setNotice(error?.message || "Unable to sign out."); }
-  }
 
   async function connectMeta() {
     if (!clientId || cloudBusy) return;
@@ -275,20 +251,12 @@ export default function SocialHub() {
       </>}
       {tab === "Accounts" && <section className="social-panel">
         <div className="social-panel-title"><div><h3>Connected social accounts</h3><p>{activeClient?.name} · Secure cloud connections are scoped to this client workspace.</p></div><span className="social-count">{accounts.length} profiles</span></div>
-        {!cloudStatus.connected ? <div className="social-cloud-login">
-          <h4>Connect MadCraves Social Hub</h4>
-          <p>Sign in with your MadCraves/Supabase account. Your session is encrypted in Windows secure storage; no Supabase service key is placed in this desktop app.</p>
-          <form onSubmit={signInCloud} className="social-add-client">
-            <input type="email" autoComplete="username" value={cloudEmail} onChange={(event) => setCloudEmail(event.target.value)} placeholder="Account email" aria-label="Social Hub account email" required />
-            <input type="password" autoComplete="current-password" value={cloudPassword} onChange={(event) => setCloudPassword(event.target.value)} placeholder="Password" aria-label="Social Hub account password" required />
-            <button className="primary-button" type="submit" disabled={cloudBusy || !cloudEmail.trim() || !cloudPassword}>{cloudBusy ? "Signing in…" : "Sign in"}</button>
-          </form>
-        </div> : <div className="social-cloud-login">
-          <div className="social-panel-title"><div><h4>Cloud account connected</h4><p>{cloudStatus.email} · {activeClient?.name} is securely mapped to your cloud workspace.</p></div><button className="secondary-button" onClick={() => void signOutCloud()}>Sign out</button></div>
-          <div className="social-action-row"><button className="primary-button" disabled={cloudBusy || !clientId} onClick={() => void connectMeta()}>{cloudBusy ? "Opening…" : "Connect Facebook / Instagram"}</button><button className="secondary-button" disabled={accountsLoading} onClick={() => void refreshCloudAccounts()}>{accountsLoading ? "Refreshing…" : "Refresh accounts"}</button></div>
-          <small>Meta authorization opens on Facebook. You must manage a Facebook Page; Instagram must be a linked Professional account.</small>
-        </div>}
-        {accountsLoading ? <div className="social-empty">Loading account profiles…</div> : accounts.length > 0 ? <div className="social-connected-list">{accounts.map((account) => <article className="social-connected-account" key={account.id}><span className="social-platform-mark">{account.platform.slice(0,1)}</span><div><strong>{account.account_name}</strong><small>{account.platform} · {account.account_type || "Social profile"}</small><small>Permissions: {account.granted_scopes?.length ? account.granted_scopes.join(", ") : "Not reported"}</small>{account.token_expires_at && <small>Token expiry: {new Date(account.token_expires_at).toLocaleString()}</small>}</div><span className={"social-account-state " + account.status}>{account.status.replace(/_/g, " ")}</span>{cloudStatus.connected && <button className="secondary-button" onClick={() => void disconnectAccount(account.id)}>Disconnect</button>}</article>)}</div> : <div className="social-empty"><strong>No accounts connected for {activeClient?.name}</strong><p>{cloudStatus.connected ? "Use Connect Facebook / Instagram above to authorize the Meta business accounts." : "Sign in to enable secure account connections. This app does not collect social-network passwords."}</p></div>}
+        <div className="social-cloud-login">
+          <div className="social-panel-title"><div><h4>Device secured · Social Hub ready</h4><p>This computer is securely registered. No MadCraves email/password sign-in is required.</p></div><span className="social-account-state connected">Device linked</span></div>
+          <div className="social-action-row"><button className="primary-button" disabled={cloudBusy || !clientId || !cloudStatus.connected} onClick={() => void connectMeta()}>{cloudBusy ? "Opening…" : "Connect Facebook / Instagram"}</button><button className="secondary-button" disabled={accountsLoading || !cloudStatus.connected} onClick={() => void refreshCloudAccounts()}>{accountsLoading ? "Refreshing…" : "Refresh accounts"}</button></div>
+          <small>Meta authorization opens on Facebook. You must manage a Facebook Page; Instagram must be a linked Professional account. Your device credential is encrypted using Windows secure storage.</small>
+        </div>
+        {accountsLoading ? <div className="social-empty">Loading account profiles…</div> : accounts.length > 0 ? <div className="social-connected-list">{accounts.map((account) => <article className="social-connected-account" key={account.id}><span className="social-platform-mark">{account.platform.slice(0,1)}</span><div><strong>{account.account_name}</strong><small>{account.platform} · {account.account_type || "Social profile"}</small><small>Permissions: {account.granted_scopes?.length ? account.granted_scopes.join(", ") : "Not reported"}</small>{account.token_expires_at && <small>Token expiry: {new Date(account.token_expires_at).toLocaleString()}</small>}</div><span className={"social-account-state " + account.status}>{account.status.replace(/_/g, " ")}</span>{cloudStatus.connected && <button className="secondary-button" onClick={() => void disconnectAccount(account.id)}>Disconnect</button>}</article>)}</div> : <div className="social-empty"><strong>No accounts connected for {activeClient?.name}</strong><p>{cloudStatus.connected ? "Use Connect Facebook / Instagram above to authorize the Meta business accounts." : "Preparing secure device connection. Please wait a moment."}</p></div>}
         <div className="social-platform-grid">{platforms.map((platform) => <div className="social-platform" key={platform}><span className="social-platform-mark">{platform.slice(0,1)}</span><strong>{platform}</strong><small>{accounts.some((account) => account.platform.toLowerCase() === platform.toLowerCase() && account.status === "connected") ? "Profile connected" : platform === "Facebook" || platform === "Instagram" ? "Meta OAuth available" : "Provider integration pending"}</small></div>)}</div>
       </section>}
       {tab === "Create post" && <section className="social-panel social-composer"><div className="social-panel-title"><div><h3>{editingDraftId ? "Edit post" : "Create a multi-platform post"}</h3><p>Choose channels, write once, then optionally customize each platform's caption.</p></div><span className="social-count">{selected.length} channels selected</span></div><label>Post caption<textarea rows={7} value={caption} onChange={(event) => setCaption(event.target.value)} placeholder={"Write a caption for " + (activeClient?.name || "this client") + "..."} /></label><div className="social-select-label">Publish destinations</div><div className="social-check-grid">{platforms.map((platform) => <label key={platform}><input type="checkbox" checked={selected.includes(platform)} onChange={(event) => setSelected((items) => event.target.checked ? [...items, platform] : items.filter((item) => item !== platform))} />{platform}</label>)}</div>{selected.length > 0 && <div className="social-platform-overrides"><div className="social-select-label">Platform-specific caption overrides <small>(optional — leave blank to use the main caption)</small></div>{selected.map((platform) => <label className="social-override-field" key={platform}><strong>{platform}</strong><textarea rows={3} maxLength={10000} value={targetCaptions[platform] || ""} onChange={(event) => setTargetCaptions((current) => ({ ...current, [platform]: event.target.value }))} placeholder={caption.trim() || "Enter the main caption above first…"} /></label>)}</div>}<div className="social-media-picker"><div className="social-panel-title"><div><h4>Media attachments</h4><p>Select files from this client's library or upload new images/videos.</p></div><button className="secondary-button" type="button" onClick={() => void uploadMedia()}>+ Upload media</button></div>{selectedMediaIds.length > 0 && <small>{selectedMediaIds.length} file(s) selected for this draft</small>}<div className="social-media-strip">{media.filter((item) => selectedMediaIds.includes(item.id)).map((item) => <span key={item.id}>{item.original_filename}</span>)}</div><button className="text-button" type="button" onClick={() => setTab("Media Library")}>Browse Media Library</button></div><label className="social-schedule-field">Schedule date & time <small>Optional · stored locally in this app's schedule</small><input type="datetime-local" value={scheduledAt} min={toLocalDateTime(new Date(Date.now() + 60_000).toISOString())} onChange={(event) => setScheduledAt(event.target.value)} /></label><div className="social-composer-footer"><span>{scheduledAt ? "This post will appear in your local schedule; it will not auto-publish until a platform connection is configured." : "Draft is saved locally. This does not publish to social platforms."}</span><div className="social-action-row">{editingDraftId && <button className="secondary-button" type="button" onClick={cancelEditing}>Cancel edit</button>}<button className="primary-button" disabled={!caption.trim() || selected.length === 0 || saving} onClick={() => void saveDraft()}>{saving ? "Saving…" : editingDraftId ? "Update post" : scheduledAt ? "Save schedule" : "Save draft"}</button></div></div></section>}
