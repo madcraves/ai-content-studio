@@ -655,7 +655,9 @@ ipcMain.handle("social:clients:delete", (_event, id) => {
   requireValidLicense();
   const clientId = Number(id);
   if (!Number.isInteger(clientId) || clientId <= 0) throw new Error("Invalid client workspace.");
-  return db.deleteSocialClient(clientId);
+  const result = db.deleteSocialClient(clientId);
+  fs.rmSync(path.join(app.getPath("userData"), "social-media", String(clientId)), { recursive: true, force: true });
+  return result;
 });
 
 ipcMain.handle("social:accounts:list", (_event, clientId) => {
