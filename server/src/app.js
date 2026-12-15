@@ -59,7 +59,7 @@ export function createSocialApiServer() {
       });
     }
 
-    if (pathname.startsWith("/api/v1/auth/") || pathname.startsWith("/api/v1/cloud/")) {
+    if (pathname.startsWith("/api/v1/auth/") || pathname.startsWith("/api/v1/device/") || pathname.startsWith("/api/v1/cloud/")) {
       if (await handleCloudApi(request, response, pathname, request.requestId)) return;
     }
 
