@@ -62,6 +62,14 @@ declare global {
     activateLicense: (code: string) => Promise<LicenseStatus>;
 
     dashboard: () => Promise<DashboardStats>;
+    listSocialClients: () => Promise<Array<{ id: number; name: string; category: string; draft_count?: number }>>;
+    addSocialClient: (input: { name: string; category?: string }) => Promise<any>;
+    updateSocialClient: (input: { id: number; name: string; category?: string }) => Promise<any>;
+    deleteSocialClient: (id: number) => Promise<any>;
+    listSocialAccounts: (clientId: number) => Promise<Array<{ id: number; client_id: number; platform: string; external_account_id: string; account_name: string; account_type: string; status: string; granted_scopes: string[]; connected_at?: string | null; token_expires_at?: string | null; last_error?: string | null }>>;
+    listSocialDrafts: (clientId?: number) => Promise<Array<{ id: number; client_id: number; caption: string; channels: string[]; targets: Array<{ id: number; draft_id: number; platform: string; caption: string; status: string; remote_post_id?: string | null; error_message?: string | null; published_at?: string | null }>; status: string; created_at: string; updated_at: string }>>;
+    saveSocialDraft: (input: { clientId: number; caption: string; channels: string[]; targetCaptions?: Record<string, string> }) => Promise<any>;
+    deleteSocialDraft: (id: number) => Promise<any>;
     listSites: () => Promise<Website[]>;
     addSite: (site: Partial<Website>) => Promise<any>;
     deleteSite: (id: number) => Promise<any>;

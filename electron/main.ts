@@ -632,6 +632,58 @@ ipcMain.handle("providers:list", () => {
 });
 
 // --------------------------------------------------
+// SOCIAL HUB — LOCAL CLIENT WORKSPACES AND DRAFTS
+// --------------------------------------------------
+
+ipcMain.handle("social:clients:list", () => {
+  requireValidLicense();
+  return db.listSocialClients();
+});
+
+ipcMain.handle("social:clients:add", (_event, input) => {
+  requireValidLicense();
+  return db.addSocialClient(input);
+});
+
+ipcMain.handle("social:clients:update", (_event, input) => {
+  requireValidLicense();
+  return db.updateSocialClient(input);
+});
+
+ipcMain.handle("social:clients:delete", (_event, id) => {
+  requireValidLicense();
+  const clientId = Number(id);
+  if (!Number.isInteger(clientId) || clientId <= 0) throw new Error("Invalid client workspace.");
+  return db.deleteSocialClient(clientId);
+});
+
+ipcMain.handle("social:accounts:list", (_event, clientId) => {
+  requireValidLicense();
+  const id = Number(clientId);
+  if (!Number.isInteger(id) || id <= 0) throw new Error("Choose a valid client workspace.");
+  return db.listSocialAccounts(id);
+});
+
+ipcMain.handle("social:drafts:list", (_event, clientId) => {
+  requireValidLicense();
+  const id = clientId === undefined || clientId === null ? undefined : Number(clientId);
+  if (id !== undefined && (!Number.isInteger(id) || id <= 0 || !db.getSocialClient(id))) throw new Error("Client workspace not found.");
+  return db.listSocialDrafts(id);
+});
+
+ipcMain.handle("social:drafts:save", (_event, input) => {
+  requireValidLicense();
+  return db.saveSocialDraft(input);
+});
+
+ipcMain.handle("social:drafts:delete", (_event, id) => {
+  requireValidLicense();
+  const draftId = Number(id);
+  if (!Number.isInteger(draftId) || draftId <= 0) throw new Error("Invalid draft.");
+  return db.deleteSocialDraft(draftId);
+});
+
+// --------------------------------------------------
 // ARTICLES
 // --------------------------------------------------
 

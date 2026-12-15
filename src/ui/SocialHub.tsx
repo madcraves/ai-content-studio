@@ -1,0 +1,139 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import "./social-hub.css";
+
+type Client = { id: number; name: string; category: string; draft_count?: number };
+type DraftTarget = { id: number; draft_id: number; platform: string; caption: string; status: string; remote_post_id?: string | null; error_message?: string | null; published_at?: string | null };
+type Draft = { id: number; client_id: number; caption: string; channels: string[]; targets: DraftTarget[]; status: string; created_at: string; updated_at: string };
+type SocialAccount = { id: number; client_id: number; platform: string; external_account_id: string; account_name: string; account_type: string; status: string; granted_scopes: string[]; connected_at?: string | null; token_expires_at?: string | null; last_error?: string | null };
+
+const platforms = ["Facebook", "Instagram", "TikTok", "YouTube", "LinkedIn", "X", "Pinterest"];
+
+export default function SocialHub() {
+  const [clients, setClients] = useState<Client[]>([]);
+  const [clientId, setClientId] = useState<number | null>(null);
+  const [newClient, setNewClient] = useState("");
+  const [caption, setCaption] = useState("");
+  const [targetCaptions, setTargetCaptions] = useState<Record<string, string>>({});
+  const [selected, setSelected] = useState<string[]>(["Facebook", "Instagram", "LinkedIn"]);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [accounts, setAccounts] = useState<SocialAccount[]>([]);
+  const [accountsLoading, setAccountsLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [category, setCategory] = useState("");
+  const [tab, setTab] = useState("Overview");
+  const activeClient = clients.find((client) => client.id === clientId) || clients[0];
+  const clientDrafts = useMemo(() => drafts.filter((draft) => draft.client_id === clientId), [drafts, clientId]);
+  const refreshClients = useCallback(async (preferredId?: number) => {
+    const rows = await window.studio.listSocialClients();
+    setClients(rows);
+    setClientId((current) => preferredId && rows.some((item) => item.id === preferredId) ? preferredId : current && rows.some((item) => item.id === current) ? current : rows[0]?.id ?? null);
+  }, []);
+  const refreshDrafts = useCallback(async (id?: number | null) => {
+    if (!id) { setDrafts([]); return; }
+    setDrafts(await window.studio.listSocialDrafts(id));
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    window.studio.listSocialClients().then((rows) => {
+      if (!alive) return;
+      setClients(rows);
+      setClientId(rows[0]?.id ?? null);
+    }).catch((error: any) => setNotice(error?.message || "Unable to load client workspaces.")).finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, []);
+  useEffect(() => { void refreshDrafts(clientId).catch((error: any) => setNotice(error?.message || "Unable to load drafts.")); }, [clientId, refreshDrafts]);
+  useEffect(() => {
+    let alive = true;
+    if (!clientId) { setAccounts([]); return; }
+    setAccounts([]);
+    setAccountsLoading(true);
+    window.studio.listSocialAccounts(clientId)
+      .then((rows) => { if (alive) setAccounts(rows); })
+      .catch((error: any) => { if (alive) setNotice(error?.message || "Unable to load connected accounts."); })
+      .finally(() => { if (alive) setAccountsLoading(false); });
+    return () => { alive = false; };
+  }, [clientId]);
+
+  async function addClient(event: React.FormEvent) {
+    event.preventDefault();
+    const name = newClient.trim();
+    if (!name || saving) return;
+    setSaving(true);
+    setNotice("");
+    try {
+      const created = await window.studio.addSocialClient({ name, category: category.trim() });
+      await refreshClients(Number(created.id));
+      setNewClient("");
+      setCategory("");
+      setNotice("Client workspace saved to this computer.");
+    } catch (error: any) { setNotice(error?.message || "Unable to create client workspace."); }
+    finally { setSaving(false); }
+  }
+
+  async function deleteClient() {
+    if (!activeClient || clients.length <= 1) return;
+    if (!window.confirm("Delete this client workspace and its saved Social Hub drafts?")) return;
+    try {
+      await window.studio.deleteSocialClient(activeClient.id);
+      await refreshClients();
+      setNotice("Client workspace and its drafts deleted.");
+    } catch (error: any) { setNotice(error?.message || "Unable to delete client."); }
+  }
+
+  async function saveDraft() {
+    if (!caption.trim() || selected.length === 0 || !clientId || saving) return;
+    setSaving(true);
+    setNotice("");
+    try {
+      await window.studio.saveSocialDraft({ clientId, caption: caption.trim(), channels: selected, targetCaptions });
+      setCaption("");
+      setTargetCaptions({});
+      await refreshClients(clientId);
+      await refreshDrafts(clientId);
+      setTab("Posts & drafts");
+      setNotice("Draft saved in your AI Content Studio database.");
+    } catch (error: any) { setNotice(error?.message || "Unable to save draft."); }
+    finally { setSaving(false); }
+  }
+
+  async function deleteDraft(id: number) {
+    if (!window.confirm("Delete this saved draft?")) return;
+    try {
+      await window.studio.deleteSocialDraft(id);
+      await refreshDrafts(clientId);
+      await refreshClients(clientId || undefined);
+      setNotice("Draft deleted.");
+    } catch (error: any) { setNotice(error?.message || "Unable to delete draft."); }
+  }
+
+  return (
+    <div className="social-hub">
+      {notice && <div className="social-notice" role="status">{notice}<button type="button" onClick={() => setNotice("")}>×</button></div>}
+      {loading ? <section className="social-panel social-empty">Loading saved client workspaces…</section> : !clients.length ? <section className="social-panel social-empty">No client workspaces yet. Add your first client to get started.</section> : <>
+      <div className="social-hub-heading">
+        <div><span className="social-eyebrow">MADCRAVES · MULTI-CLIENT WORKSPACE</span><h2>Social Hub</h2><p>Plan, prepare and manage content across your clients' social channels.</p></div>
+        <span className="social-demo-pill">Saved on this computer</span>
+      </div>
+      <div className="social-toolbar">
+        <label className="social-client-select">Client workspace
+          <select value={clientId ?? ""} onChange={(event) => setClientId(Number(event.target.value))}>{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select>
+        </label>
+        <form className="social-add-client" onSubmit={addClient}><input value={newClient} onChange={(event) => setNewClient(event.target.value)} placeholder="New client name" aria-label="New client name" /><input value={category} onChange={(event) => setCategory(event.target.value)} placeholder="Industry / region (optional)" aria-label="Client category" /><button className="primary-button" type="submit" disabled={!newClient.trim() || saving}>{saving ? "Saving…" : "+ Add client"}</button></form>
+      </div>
+      <div className="social-tabs">{["Overview", "Accounts", "Create post", "Posts & drafts", "Calendar", "Analytics"].map((item) => <button key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)}>{item}</button>)}</div>
+      {tab === "Overview" && <>
+        <div className="social-welcome"><div><span className="social-eyebrow">CURRENT WORKSPACE</span><h3>{activeClient?.name}</h3><p>{activeClient?.category || "Client workspace"} · Manage this client's social presence from one place.</p></div><div className="social-action-row"><button className="secondary-button" disabled={clients.length <= 1} onClick={() => void deleteClient()}>Delete client</button><button className="primary-button" onClick={() => setTab("Create post")}>Create a post</button></div></div>
+        <div className="social-stat-grid"><div><span>Connected accounts</span><strong>{accounts.filter((account) => account.status === "connected").length}</strong><small>{accounts.length ? "Authorized profiles in this workspace" : "No profiles connected yet"}</small></div><div><span>Saved drafts</span><strong>{clientDrafts.length}</strong><small>Saved in local database</small></div><div><span>Scheduled posts</span><strong>0</strong><small>Scheduling not connected yet</small></div><div><span>Platforms supported in roadmap</span><strong>7</strong><small>Availability depends on official APIs</small></div></div>
+        <section className="social-panel"><div className="social-panel-title"><div><h3>Social channels</h3><p>Connect eligible business or creator accounts in a future integration milestone.</p></div><button className="secondary-button" onClick={() => setTab("Accounts")}>Manage accounts</button></div><div className="social-platform-grid">{platforms.map((platform) => <div className="social-platform" key={platform}><span className="social-platform-mark">{platform.slice(0,1)}</span><strong>{platform}</strong><small>Not connected</small></div>)}</div></section>
+      </>}
+      {tab === "Accounts" && <section className="social-panel"><div className="social-panel-title"><div><h3>Connected social accounts</h3><p>{activeClient?.name} · Account profiles are scoped to this client workspace.</p></div><span className="social-count">{accounts.length} profiles</span></div>{accountsLoading ? <div className="social-empty">Loading account profiles…</div> : accounts.length > 0 ? <div className="social-connected-list">{accounts.map((account) => <article className="social-connected-account" key={account.id}><span className="social-platform-mark">{account.platform.slice(0,1)}</span><div><strong>{account.account_name}</strong><small>{account.platform} · {account.account_type || "Social profile"}</small><small>Permissions: {account.granted_scopes.length ? account.granted_scopes.join(", ") : "Not reported"}</small></div><span className={"social-account-state " + account.status}>{account.status.replace(/_/g, " ")}</span></article>)}</div> : <div className="social-empty"><strong>No accounts connected for {activeClient?.name}</strong><p>Meta OAuth is the first planned provider integration. It requires a configured hosted OAuth service and approved Meta developer app. This desktop preview does not collect passwords or store social access tokens.</p><span className="social-account-prerequisite">Secure OAuth service not configured · No live connection attempted</span></div>}<div className="social-platform-grid">{platforms.map((platform) => <div className="social-platform" key={platform}><span className="social-platform-mark">{platform.slice(0,1)}</span><strong>{platform}</strong><small>{accounts.some((account) => account.platform === platform && account.status === "connected") ? "Profile connected" : platform === "Facebook" || platform === "Instagram" ? "Meta OAuth · Planned first" : "Integration planned"}</small></div>)}</div></section>}
+      {tab === "Create post" && <section className="social-panel social-composer"><div className="social-panel-title"><div><h3>Create a multi-platform post</h3><p>Choose channels, write once, then optionally customize each platform's caption.</p></div><span className="social-count">{selected.length} channels selected</span></div><label>Post caption<textarea rows={7} value={caption} onChange={(event) => setCaption(event.target.value)} placeholder={"Write a caption for " + (activeClient?.name || "this client") + "..."} /></label><div className="social-select-label">Publish destinations</div><div className="social-check-grid">{platforms.map((platform) => <label key={platform}><input type="checkbox" checked={selected.includes(platform)} onChange={(event) => setSelected((items) => event.target.checked ? [...items, platform] : items.filter((item) => item !== platform))} />{platform}</label>)}</div>{selected.length > 0 && <div className="social-platform-overrides"><div className="social-select-label">Platform-specific caption overrides <small>(optional — leave blank to use the main caption)</small></div>{selected.map((platform) => <label className="social-override-field" key={platform}><strong>{platform}</strong><textarea rows={3} maxLength={10000} value={targetCaptions[platform] || ""} onChange={(event) => setTargetCaptions((current) => ({ ...current, [platform]: event.target.value }))} placeholder={caption.trim() || "Enter the main caption above first…"} /></label>)}</div>}<div className="social-composer-footer"><span>Draft is saved locally. This does not publish to social platforms.</span><button className="primary-button" disabled={!caption.trim() || selected.length === 0 || saving} onClick={() => void saveDraft()}>{saving ? "Saving…" : "Save draft"}</button></div></section>}
+      {tab === "Posts & drafts" && <section className="social-panel"><div className="social-panel-title"><div><h3>Posts & drafts</h3><p>{activeClient?.name || "Client"} · Saved locally in AI Content Studio</p></div><button className="primary-button" onClick={() => setTab("Create post")}>+ Create post</button></div>{clientDrafts.length ? clientDrafts.map((draft) => <article className="social-draft" key={draft.id}><div><strong>{draft.caption.slice(0,100)}{draft.caption.length > 100 ? "…" : ""}</strong><small>{new Date(draft.created_at + "Z").toLocaleString()} · Draft</small><small>{draft.channels.join(" · ")}</small><div className="social-target-list">{(draft.targets || []).map((target) => <span className="social-target-chip" key={target.id}><strong>{target.platform}</strong><small>{target.status === "draft" ? "Draft target" : target.status}</small>{target.caption !== draft.caption && <small>Custom caption</small>}</span>)}</div></div><div className="social-action-row"><span className="social-draft-status">Saved draft</span><button className="secondary-button" onClick={() => void deleteDraft(draft.id)}>Delete</button></div></article>) : <div className="social-empty"><strong>No drafts yet</strong><p>Create a post and save it as a draft to see it here.</p></div>}</section>}
+      {(tab === "Calendar" || tab === "Analytics") && <section className="social-panel social-empty"><h3>{tab}</h3><p>{tab === "Calendar" ? "Calendar scheduling will be implemented after account connections and the publishing queue." : "Analytics will appear after supported platform insights APIs are connected."}</p></section>}
+      <p className="social-disclaimer">Client workspaces and drafts are stored in the local AI Content Studio SQLite database. Social account connections, cloud sync, approvals, scheduling, analytics and publishing are not implemented yet.</p>
+      </>}
+    </div>
+  );
+}
