@@ -1,18 +1,19 @@
 # MadCraves Social API
 
-This is a standalone Node.js service deployed separately from the Electron/Vite desktop application.
+Standalone Node.js service deployed separately from the Electron/Vite desktop application.
 
 ## Hostinger Web App settings
 
 - Repository: `madcraves/ai-content-studio`
-- Branch: `feat/social-api-hostinger-bootstrap` (after PR merge, use `main`)
+- Branch: `main` after merging the deployment PR
 - Root directory: `server`
-- Framework: Node.js (not Vite)
-- Node.js: 22.x
-- Build command: leave empty (no build step required)
+- Framework preset: `Other` (plain Node.js HTTP server)
+- Runtime: Node.js 22.x
+- Build command: none
+- Entry file: `src/index.js` if the panel requires one
 - Start command: `npm start`
 
-Hostinger may run `npm install` automatically. This service currently has no external dependencies.
+Hostinger may run `npm install` automatically. The API currently has no external dependencies and no build step.
 
 ## Health checks
 
@@ -20,8 +21,19 @@ Hostinger may run `npm install` automatically. This service currently has no ext
 - `/health`
 - `/api/v1/health`
 
-A successful response is JSON with `ok: true`.
+A successful response contains `ok: true`, service status, version, timestamp and a request ID. Responses include baseline security headers and are not cacheable.
 
-## Current scope
+## Local verification
 
-This bootstrap only proves that the hosted Node.js process starts and receives HTTP traffic. OAuth, database persistence, Meta account discovery, token encryption, publishing, queues, and analytics are **not implemented** yet. Do not enter Meta App Secret until a secure server-side secrets configuration and encrypted token storage are implemented.
+From this directory run:
+
+```sh
+npm test
+npm start
+```
+
+## Current scope and security boundary
+
+The API currently exposes health checks only. It does not yet implement user authentication, tenant/workspace APIs, OAuth, database persistence, Meta account discovery, token encryption, publishing, queues or analytics.
+
+Do not add Meta App Secret or social access tokens to this service yet. Before OAuth is introduced, implement authenticated secret configuration, encrypted credential storage, tenant authorization, audit logging and deployment-specific security review.
