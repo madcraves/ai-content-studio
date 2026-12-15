@@ -71,8 +71,6 @@ declare global {
     deleteSocialMedia: (id: number) => Promise<any>;
     listSocialAccounts: (clientId: number) => Promise<Array<{ id: number; client_id: number; platform: string; external_account_id: string; account_name: string; account_type: string; status: string; granted_scopes: string[]; connected_at?: string | null; token_expires_at?: string | null; last_error?: string | null }>>;
     getSocialCloudStatus: () => Promise<{ connected: boolean; email: string }>;
-    loginSocialCloud: (input: { email: string; password: string }) => Promise<{ connected: boolean; email: string }>;
-    logoutSocialCloud: () => Promise<{ connected: boolean }>;
     syncSocialCloudClient: (clientId: number) => Promise<{ id: string; local_workspace_id: number; name: string; category: string }>;
     listCloudSocialAccounts: (clientId: number) => Promise<Array<{ id: string; platform: string; external_account_id: string; account_name: string; account_type: string; status: string; granted_scopes: string[]; connected_at?: string | null; token_expires_at?: string | null; last_error?: string | null }>>;
     connectMetaAccount: (clientId: number) => Promise<{ opened: boolean; expires_in: number }>;
