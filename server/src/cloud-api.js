@@ -127,7 +127,7 @@ export async function handleCloudApi(request, response, pathname, requestId) {
 
       if (route === "/api/v1/cloud/workspaces" && request.method === "GET") {
         const result = await client.query(
-          "SELECT id, local_workspace_id, name, category, created_at, updated_at FROM client_workspaces WHERE agency_id = $1 ORDER BY created_at ASC",
+          "SELECT id, local_device_id, local_workspace_id, name, category, created_at, updated_at FROM client_workspaces WHERE agency_id = $1 ORDER BY created_at ASC",
           [tenant.agencyId],
         );
         await client.query("COMMIT");
@@ -137,24 +137,25 @@ export async function handleCloudApi(request, response, pathname, requestId) {
       if (route === "/api/v1/cloud/workspaces/sync" && request.method === "POST") {
         const input = await readJson(request);
         const localId = Number(input.local_workspace_id);
+        const deviceId = String(input.machine_id || "").trim().slice(0,128);
         const name = String(input.name || "").trim().slice(0,160);
         const category = String(input.category || "").trim().slice(0,120);
-        if (!Number.isSafeInteger(localId) || localId <= 0 || !name) {
+        if (!Number.isSafeInteger(localId) || localId <= 0 || deviceId.length < 8 || !name) {
           await client.query("ROLLBACK"); send(response,400,{error:"invalid_workspace"},requestId); return true;
         }
         let result = await client.query(
-          "SELECT id FROM client_workspaces WHERE agency_id = $1 AND local_workspace_id = $2 LIMIT 1",
-          [tenant.agencyId,localId],
+          "SELECT id FROM client_workspaces WHERE agency_id = $1 AND local_device_id = $2 AND local_workspace_id = $3 LIMIT 1",
+          [tenant.agencyId,deviceId,localId],
         );
         if (result.rows[0]) {
           result = await client.query(
-            "UPDATE client_workspaces SET name=$3, category=$4, updated_at=now() WHERE agency_id=$1 AND id=$2 RETURNING id, local_workspace_id, name, category",
-            [tenant.agencyId,result.rows[0].id,name,category],
+            "UPDATE client_workspaces SET name=$4, category=$5, updated_at=now() WHERE agency_id=$1 AND id=$2 AND local_device_id=$3 RETURNING id, local_device_id, local_workspace_id, name, category",
+            [tenant.agencyId,result.rows[0].id,deviceId,name,category],
           );
         } else {
           result = await client.query(
-            "INSERT INTO client_workspaces (agency_id, local_workspace_id, name, category, created_by) VALUES ($1,$2,$3,$4,$5) RETURNING id, local_workspace_id, name, category",
-            [tenant.agencyId,localId,name,category,tenant.userId],
+            "INSERT INTO client_workspaces (agency_id, local_device_id, local_workspace_id, name, category, created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, local_device_id, local_workspace_id, name, category",
+            [tenant.agencyId,deviceId,localId,name,category,tenant.userId],
           );
         }
         await client.query("COMMIT");
