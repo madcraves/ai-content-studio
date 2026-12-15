@@ -71,6 +71,24 @@ export class Database {
         UNIQUE(draft_id, platform)
       );
       CREATE INDEX IF NOT EXISTS idx_social_targets_draft ON social_draft_targets(draft_id, id);
+      CREATE TABLE IF NOT EXISTS social_accounts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id INTEGER NOT NULL,
+        platform TEXT NOT NULL,
+        external_account_id TEXT NOT NULL,
+        account_name TEXT NOT NULL,
+        account_type TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'connected',
+        granted_scopes TEXT NOT NULL DEFAULT '[]',
+        connected_at TEXT,
+        token_expires_at TEXT,
+        last_error TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (client_id) REFERENCES social_clients(id) ON DELETE CASCADE,
+        UNIQUE(client_id, platform, external_account_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_social_accounts_client ON social_accounts(client_id, platform);
     `);
     // Backfill existing drafts once; legacy drafts retain their original caption and destinations.
     const legacyDrafts = this.db.prepare("SELECT id, caption, channels FROM social_drafts").all() as any[];
@@ -737,6 +755,21 @@ export class Database {
     const count = Number((this.db.prepare("SELECT COUNT(*) AS count FROM social_clients").get() as any).count);
     if (count <= 1) throw new Error("At least one client workspace must remain.");
     return this.db.prepare("DELETE FROM social_clients WHERE id = ?").run(id);
+  }
+
+  // Connection cache contains profile metadata only. OAuth credentials are never stored in SQLite.
+  listSocialAccounts(clientId: number): any[] {
+    if (!Number.isInteger(clientId) || clientId <= 0 || !this.getSocialClient(clientId)) {
+      throw new Error("Client workspace not found.");
+    }
+    const rows = this.db.prepare(`
+      SELECT id, client_id, platform, external_account_id, account_name, account_type,
+        status, granted_scopes, connected_at, token_expires_at, last_error, created_at, updated_at
+      FROM social_accounts
+      WHERE client_id = ?
+      ORDER BY platform ASC, account_name COLLATE NOCASE ASC
+    `).all(clientId) as any[];
+    return rows.map((row) => ({ ...row, granted_scopes: this.safeJsonArray(row.granted_scopes) }));
   }
 
   private getSocialDraftTargets(draftId: number): any[] {
