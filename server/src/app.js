@@ -204,8 +204,27 @@ document.getElementById("check-form").addEventListener("submit", async (event) =
           migrationsApplied = migrationResult.rows[0].count;
         }
         return sendJson(request, response, 200, { ok: true, database: "postgresql", status: "connected", migrations_table_exists: result.rows[0].migrations_table_exists, migrations_applied: migrationsApplied, request_id: request.requestId });
-      } catch {
-        return sendJson(request, response, 502, { ok: false, database: "postgresql", status: "connection_failed", error: "postgresql_unavailable", request_id: request.requestId });
+      } catch (error) {
+        // Log only PostgreSQL's structured error code; never log the connection string or credentials.
+        const errorCode = typeof error?.code === "string" && /^[A-Z0-9]{5}$/.test(error.code)
+          ? error.code
+          : "UNKNOWN";
+        console.error("PostgreSQL readiness check failed", { code: errorCode, message: String(error?.message ?? "unknown").slice(0, 180) });
+        const safeErrors = {
+          "28P01": "authentication_failed",
+          "3D000": "database_not_found",
+          "28000": "connection_not_authorized",
+          "42501": "permission_denied",
+          "53300": "too_many_connections",
+          "08001": "connection_rejected",
+          "08006": "connection_lost",
+          "ENOTFOUND": "database_host_not_found",
+          "ECONNREFUSED": "connection_refused",
+          "ETIMEDOUT": "connection_timeout",
+          "SELF_SIGNED_CERT_IN_CHAIN": "ssl_certificate_error",
+          "CERT_HAS_EXPIRED": "ssl_certificate_expired"
+        };
+        return sendJson(request, response, 502, { ok: false, database: "postgresql", status: "connection_failed", error: safeErrors[errorCode] ?? "postgresql_unavailable", error_code: errorCode, request_id: request.requestId });
       } finally { await pool.end(); }
     }
     return sendJson(request, response, 404, {
