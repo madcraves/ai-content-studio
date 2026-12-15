@@ -6,6 +6,7 @@ const serviceName = "MadCraves Social API";
 const serviceVersion = "0.4.0";
 const healthPaths = new Set(["/", "/health", "/api/v1/health"]);
 const supabaseCheckPath = "/api/v1/admin/supabase-check";
+const supabaseCheckFallbackPath = "/admin/supabase-check/verify";
 const supabaseCheckUiPath = "/admin/supabase-check";
 
 function sendJson(request, response, statusCode, payload) {
@@ -142,7 +143,7 @@ document.getElementById("check-form").addEventListener("submit", async (event) =
       });
     }
 
-    if (pathname === supabaseCheckPath) {
+    if (pathname === supabaseCheckPath || pathname === supabaseCheckFallbackPath) {
       if (!hasValidAdminToken(request)) {
         return sendJson(request, response, 401, {
           error: "unauthorized",
