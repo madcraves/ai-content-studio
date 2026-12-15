@@ -1,9 +1,11 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
+import { createSupabaseAdminClient } from "../db.js";
 
 const serviceName = "MadCraves Social API";
-const serviceVersion = "0.3.0";
+const serviceVersion = "0.4.0";
 const healthPaths = new Set(["/", "/health", "/api/v1/health"]);
+const supabaseCheckPath = "/api/v1/admin/supabase-check";
 
 function sendJson(request, response, statusCode, payload) {
   const body = JSON.stringify(payload);
@@ -21,8 +23,21 @@ function sendJson(request, response, statusCode, payload) {
   response.end(request.method === "HEAD" ? undefined : body);
 }
 
+function hasValidAdminToken(request) {
+  const expected = process.env.SOCIAL_API_ADMIN_TOKEN;
+  const supplied = request.headers.authorization?.startsWith("Bearer ")
+    ? request.headers.authorization.slice(7)
+    : "";
+  if (!expected || !supplied) return false;
+
+  const expectedBuffer = Buffer.from(expected);
+  const suppliedBuffer = Buffer.from(supplied);
+  return expectedBuffer.length === suppliedBuffer.length
+    && timingSafeEqual(expectedBuffer, suppliedBuffer);
+}
+
 export function createSocialApiServer() {
-  return createServer((request, response) => {
+  return createServer(async (request, response) => {
     request.requestId = randomUUID();
 
     let pathname;
@@ -52,6 +67,41 @@ export function createSocialApiServer() {
         timestamp: new Date().toISOString(),
         request_id: request.requestId,
       });
+    }
+
+    if (pathname === supabaseCheckPath) {
+      if (!hasValidAdminToken(request)) {
+        return sendJson(request, response, 401, {
+          error: "unauthorized",
+          request_id: request.requestId,
+        });
+      }
+
+      try {
+        const supabase = createSupabaseAdminClient();
+        const { error } = await supabase.auth.admin.listUsers({
+          page: 1,
+          perPage: 1,
+        });
+        if (error) throw error;
+
+        return sendJson(request, response, 200, {
+          ok: true,
+          service: serviceName,
+          database: "supabase",
+          status: "connected",
+          request_id: request.requestId,
+        });
+      } catch (error) {
+        const configurationError = error.message?.includes("Supabase is not configured");
+        return sendJson(request, response, configurationError ? 503 : 502, {
+          ok: false,
+          database: "supabase",
+          status: configurationError ? "not_configured" : "connection_failed",
+          error: configurationError ? "supabase_not_configured" : "supabase_unavailable",
+          request_id: request.requestId,
+        });
+      }
     }
 
     return sendJson(request, response, 404, {
