@@ -22,8 +22,6 @@ contextBridge.exposeInMainWorld("studio", {
   deleteSocialClient: (id: number) => ipcRenderer.invoke("social:clients:delete", id),
   listSocialAccounts: (clientId: number) => ipcRenderer.invoke("social:accounts:list", clientId),
   getSocialCloudStatus: () => ipcRenderer.invoke("social:cloud:status"),
-  loginSocialCloud: (input: { email: string; password: string }) => ipcRenderer.invoke("social:cloud:login", input),
-  logoutSocialCloud: () => ipcRenderer.invoke("social:cloud:logout"),
   syncSocialCloudClient: (clientId: number) => ipcRenderer.invoke("social:cloud:sync-client", clientId),
   listCloudSocialAccounts: (clientId: number) => ipcRenderer.invoke("social:cloud:accounts:list", clientId),
   connectMetaAccount: (clientId: number) => ipcRenderer.invoke("social:cloud:connect-meta", clientId),
