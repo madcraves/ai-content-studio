@@ -657,6 +657,13 @@ ipcMain.handle("social:clients:delete", (_event, id) => {
   return db.deleteSocialClient(clientId);
 });
 
+ipcMain.handle("social:accounts:list", (_event, clientId) => {
+  requireValidLicense();
+  const id = Number(clientId);
+  if (!Number.isInteger(id) || id <= 0) throw new Error("Choose a valid client workspace.");
+  return db.listSocialAccounts(id);
+});
+
 ipcMain.handle("social:drafts:list", (_event, clientId) => {
   requireValidLicense();
   const id = clientId === undefined || clientId === null ? undefined : Number(clientId);
