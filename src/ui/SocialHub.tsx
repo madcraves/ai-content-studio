@@ -47,6 +47,7 @@ export default function SocialHub() {
   useEffect(() => {
     let alive = true;
     if (!clientId) { setAccounts([]); return; }
+    setAccounts([]);
     setAccountsLoading(true);
     window.studio.listSocialAccounts(clientId)
       .then((rows) => { if (alive) setAccounts(rows); })
