@@ -1,46 +1,32 @@
-import { createServer } from "node:http";
+import { createSocialApiServer } from "./app.js";
 
 const port = Number.parseInt(process.env.PORT ?? "3000", 10);
 const host = "0.0.0.0";
-const serviceName = "MadCraves Social API";
 
-function sendJson(response, statusCode, payload) {
-  response.writeHead(statusCode, {
-    "content-type": "application/json; charset=utf-8",
-    "cache-control": "no-store",
-    "x-content-type-options": "nosniff",
-    "referrer-policy": "no-referrer",
-  });
-  response.end(JSON.stringify(payload));
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error("PORT must be a valid TCP port between 1 and 65535");
 }
 
-const server = createServer((request, response) => {
-  const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
-
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    response.setHeader("allow", "GET, HEAD");
-    return sendJson(response, 405, { error: "method_not_allowed" });
-  }
-
-  if (pathname === "/" || pathname === "/health" || pathname === "/api/v1/health") {
-    return sendJson(response, 200, {
-      ok: true,
-      service: serviceName,
-      status: "online",
-      version: "0.1.0",
-      timestamp: new Date().toISOString(),
-    });
-  }
-
-  return sendJson(response, 404, { error: "not_found", path: pathname });
-});
+const server = createSocialApiServer();
+server.requestTimeout = 15_000;
+server.headersTimeout = 10_000;
+server.keepAliveTimeout = 5_000;
 
 server.listen(port, host, () => {
-  console.log(`${serviceName} listening on ${host}:${port}`);
+  console.log(`MadCraves Social API listening on ${host}:${port}`);
 });
 
-for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.on(signal, () => {
-    server.close(() => process.exit(0));
+function shutdown(signal) {
+  console.log(`Received ${signal}; closing HTTP server`);
+  server.close((error) => {
+    if (error) {
+      console.error("Graceful shutdown failed", error);
+      process.exitCode = 1;
+    }
   });
+  setTimeout(() => process.exit(1), 10_000).unref();
+}
+
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, () => shutdown(signal));
 }
