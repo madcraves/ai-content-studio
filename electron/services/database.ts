@@ -90,8 +90,23 @@ export class Database {
         UNIQUE(client_id, platform, external_account_id)
       );
       CREATE INDEX IF NOT EXISTS idx_social_accounts_client ON social_accounts(client_id, platform);
+      CREATE TABLE IF NOT EXISTS social_media_assets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id INTEGER NOT NULL,
+        original_filename TEXT NOT NULL,
+        stored_path TEXT NOT NULL UNIQUE,
+        mime_type TEXT NOT NULL,
+        file_size_bytes INTEGER NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (client_id) REFERENCES social_clients(id) ON DELETE CASCADE
+      );
+      CREATE INDEX IF NOT EXISTS idx_social_media_client ON social_media_assets(client_id, created_at DESC);
+
     `);
     const socialDraftColumns = this.db.prepare("PRAGMA table_info(social_drafts)").all() as any[];
+    if (!socialDraftColumns.some((column) => column.name === "media_ids")) {
+      this.db.exec("ALTER TABLE social_drafts ADD COLUMN media_ids TEXT NOT NULL DEFAULT '[]'");
+    }
     if (!socialDraftColumns.some((column) => column.name === "scheduled_at")) {
       this.db.exec("ALTER TABLE social_drafts ADD COLUMN scheduled_at TEXT");
     }
