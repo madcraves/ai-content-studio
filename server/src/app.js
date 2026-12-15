@@ -8,7 +8,7 @@ import { handleCloudApi } from "./cloud-api.js";
 const { Pool } = pg;
 
 const serviceName = "MadCraves Social API";
-const serviceVersion = "0.4.0";
+const serviceVersion = "0.5.0";
 const healthPaths = new Set(["/", "/health", "/api/v1/health"]);
 const supabaseCheckPath = "/api/v1/admin/supabase-check";
 const supabaseCheckFallbackPath = "/admin/supabase-check/verify";
