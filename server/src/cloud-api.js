@@ -64,10 +64,11 @@ async function ensureAgency(client, authUser) {
     userId = created.rows[0].id;
   }
   const membership = await client.query(
-    "SELECT agency_id FROM agency_memberships WHERE user_id = $1 ORDER BY created_at ASC LIMIT 1",
+    "SELECT agency_id, role FROM agency_memberships WHERE user_id = $1 ORDER BY created_at ASC LIMIT 1",
     [userId],
   );
   let agencyId = membership.rows[0]?.agency_id;
+  let role = membership.rows[0]?.role;
   if (!agencyId) {
     agencyId = randomUUID();
     await client.query("SELECT set_config('app.current_agency_id', $1, true)", [agencyId]);
@@ -75,10 +76,11 @@ async function ensureAgency(client, authUser) {
     const slug = base + "-" + randomUUID().slice(0,8);
     await client.query("INSERT INTO agencies (id, name, slug) VALUES ($1,$2,$3)", [agencyId, String(authUser.user_metadata?.agency_name || authUser.user_metadata?.full_name || base).slice(0,120), slug]);
     await client.query("INSERT INTO agency_memberships (agency_id, user_id, role) VALUES ($1,$2,'owner')", [agencyId, userId]);
+    role = "owner";
   } else {
     await client.query("SELECT set_config('app.current_agency_id', $1, true)", [agencyId]);
   }
-  return { userId, agencyId, email };
+  return { userId, agencyId, email, role };
 }
 
 export async function handleCloudApi(request, response, pathname, requestId) {
@@ -172,6 +174,9 @@ export async function handleCloudApi(request, response, pathname, requestId) {
       }
 
       if (disconnectMatch && request.method === "DELETE") {
+        if (!["owner", "admin", "manager"].includes(tenant.role)) {
+          await client.query("ROLLBACK"); send(response,403,{error:"insufficient_role"},requestId); return true;
+        }
         const connectionId = disconnectMatch[1];
         const result = await client.query(
           "UPDATE social_connections SET status='revoked', last_error=NULL, updated_at=now() WHERE id=$1 AND agency_id=$2 RETURNING id",
