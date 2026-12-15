@@ -696,7 +696,7 @@ ipcMain.handle("social:media:upload", async (_event, clientId) => {
     [".webp", "image/webp"], [".gif", "image/gif"], [".mp4", "video/mp4"],
     [".webm", "video/webm"], [".mov", "video/quicktime"],
   ]);
-  const added = [];
+  const added: any[] = [];
   for (const sourcePath of selection.filePaths) {
     const stat = fs.statSync(sourcePath);
     if (!stat.isFile() || stat.size <= 0 || stat.size > 100 * 1024 * 1024) throw new Error("Each media file must be 100 MB or smaller.");
