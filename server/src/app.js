@@ -2,6 +2,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { createSupabaseAdminClient } from "../db.js";
 import pg from "pg";
+import { runMigrations } from "./migrate.js";
 const { Pool } = pg;
 
 const serviceName = "MadCraves Social API";
@@ -11,6 +12,7 @@ const supabaseCheckPath = "/api/v1/admin/supabase-check";
 const supabaseCheckFallbackPath = "/admin/supabase-check/verify";
 const supabaseCheckUiPath = "/admin/supabase-check";
 const postgresCheckPath = "/admin/database-check/verify";
+const postgresMigratePath = "/admin/database-migrations/run";
 
 function sendJson(request, response, statusCode, payload) {
   const body = JSON.stringify(payload);
@@ -55,8 +57,8 @@ export function createSocialApiServer() {
       });
     }
 
-    if (request.method !== "GET" && request.method !== "HEAD") {
-      response.setHeader("allow", "GET, HEAD");
+    if (request.method !== "GET" && request.method !== "HEAD" && !(request.method === "POST" && pathname === postgresMigratePath)) {
+      response.setHeader("allow", pathname === postgresMigratePath ? "GET, HEAD, POST" : "GET, HEAD");
       return sendJson(request, response, 405, {
         error: "method_not_allowed",
         request_id: request.requestId,
@@ -125,6 +127,36 @@ document.getElementById("check-form").addEventListener("submit", async (event) =
       (database.migrations_applied !== undefined ? "\\nMigrations applied: " + database.migrations_applied : "") +
       (database.error ? "\\nDetails: " + database.error : "") +
       (database.error_code ? "\\nDiagnostic code: " + database.error_code : "");
+    if (database.status === "connected" && database.migrations_applied === 0) {
+      const migrateButton = document.createElement("button");
+      migrateButton.type = "button";
+      migrateButton.textContent = "Apply database setup";
+      migrateButton.style.marginLeft = "8px";
+      migrateButton.addEventListener("click", async () => {
+        migrateButton.disabled = true;
+        migrateButton.textContent = "Applying database setup...";
+        try {
+          const migrationResponse = await fetch("/admin/database-migrations/run", {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + token },
+            cache: "no-store",
+            credentials: "same-origin"
+          });
+          const migration = await migrationResponse.json();
+          result.textContent += migrationResponse.ok
+            ? "\\nDatabase setup complete. Migrations applied: " + migration.migrations_applied
+            : "\\nDatabase setup failed: " + (migration.error || "unknown_error") + (migration.error_code ? " (" + migration.error_code + ")" : "");
+          if (migrationResponse.ok) migrateButton.remove();
+          else { migrateButton.disabled = false; migrateButton.textContent = "Retry database setup"; }
+        } catch {
+          result.textContent += "\\nCould not reach the migration endpoint. Please retry.";
+          migrateButton.disabled = false;
+          migrateButton.textContent = "Retry database setup";
+        }
+      });
+      result.appendChild(document.createTextNode("\\n"));
+      result.appendChild(migrateButton);
+    }
   } catch {
     result.textContent = "Could not reach the API. Check deployment and try again.";
   } finally {
@@ -145,6 +177,36 @@ document.getElementById("check-form").addEventListener("submit", async (event) =
         "x-request-id": request.requestId,
       });
       return response.end(request.method === "HEAD" ? undefined : html);
+    }
+
+    if (pathname === postgresMigratePath && request.method === "POST") {
+      if (!hasValidAdminToken(request)) return sendJson(request, response, 401, { error: "unauthorized", request_id: request.requestId });
+      if (!process.env.DATABASE_URL) return sendJson(request, response, 503, { ok: false, error: "database_url_not_configured", request_id: request.requestId });
+      const pool = new Pool({
+        connectionString: process.env.DATABASE_URL,
+        ssl: process.env.PGSSL === "true" ? { rejectUnauthorized: process.env.PGSSL_REJECT_UNAUTHORIZED !== "false" } : undefined,
+        max: 1,
+        connectionTimeoutMillis: 8000,
+        idleTimeoutMillis: 1000,
+        statement_timeout: 30000,
+      });
+      try {
+        await runMigrations(pool);
+        const result = await pool.query("SELECT name, applied_at FROM public.schema_migrations ORDER BY name");
+        return sendJson(request, response, 200, {
+          ok: true,
+          status: "migrations_applied",
+          migrations_applied: result.rowCount,
+          migrations: result.rows.map((row) => ({ name: row.name, applied_at: row.applied_at })),
+          request_id: request.requestId,
+        });
+      } catch (error) {
+        const errorCode = typeof error?.code === "string" && /^[A-Z0-9]{5}$/.test(error.code) ? error.code : "MIGRATION_FAILED";
+        console.error("Protected database migration failed", { code: errorCode, message: String(error?.message ?? "unknown").slice(0, 180) });
+        return sendJson(request, response, 500, { ok: false, status: "migration_failed", error: "database_migration_failed", error_code: errorCode, request_id: request.requestId });
+      } finally {
+        await pool.end();
+      }
     }
 
     if (healthPaths.has(pathname)) {
