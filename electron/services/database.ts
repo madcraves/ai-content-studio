@@ -795,7 +795,7 @@ export class Database {
   saveSocialDraft(input: any): any {
     const clientId = Number(input?.clientId);
     const caption = typeof input?.caption === "string" ? input.caption.trim() : "";
-    const channels = Array.isArray(input?.channels) ? [...new Set(input.channels.map((item: any) => String(item)))] : [];
+    const channels: string[] = Array.isArray(input?.channels) ? [...new Set<string>(input.channels.map((item: unknown) => String(item)))] : [];
     const allowed = ["Facebook", "Instagram", "TikTok", "YouTube", "LinkedIn", "X", "Pinterest"];
     if (!Number.isInteger(clientId) || clientId <= 0 || !this.getSocialClient(clientId)) throw new Error("Choose a valid client workspace.");
     if (!caption || caption.length > 10000) throw new Error("Post caption is required and must be 10,000 characters or fewer.");
@@ -804,7 +804,7 @@ export class Database {
       const result = this.db.prepare("INSERT INTO social_drafts (client_id, caption, channels) VALUES (?, ?, ?)").run(clientId, caption, JSON.stringify(channels));
       const draftId = Number(result.lastInsertRowid);
       const insertTarget = this.db.prepare("INSERT INTO social_draft_targets (draft_id, platform, caption, status) VALUES (?, ?, ?, 'draft')");
-      const targetCaptions = input?.targetCaptions && typeof input.targetCaptions === "object" ? input.targetCaptions : {};
+      const targetCaptions: Record<string, unknown> = input?.targetCaptions && typeof input.targetCaptions === "object"\n        ? input.targetCaptions as Record<string, unknown>\n        : {};
       for (const platform of channels) {
         const override = typeof targetCaptions[platform] === "string" ? targetCaptions[platform].trim() : "";
         if (override.length > 10000) throw new Error(`${platform} caption must be 10,000 characters or fewer.`);
