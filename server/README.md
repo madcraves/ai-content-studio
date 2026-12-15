@@ -33,7 +33,7 @@ Migrations are ordered, transactional, protected by an advisory lock and checksu
 
 The schema creates users, agencies, memberships, client workspaces, brands, social connection metadata, a ciphertext-only credential table, content posts, per-platform targets, sessions and audit events. Migration `0004_local_workspace_mapping.sql` adds a per-agency mapping from each local SQLite workspace ID to a cloud workspace UUID. Tenant-owned tables use PostgreSQL row-level security (RLS). Cloud handlers verify the Supabase access token and agency membership, then scope workspace operations to the agency. Never trust a tenant ID from a request without membership validation.
 
-The credential table accepts ciphertext and envelope-encryption metadata only. Meta OAuth is being introduced in a separate milestone. Never insert plaintext social tokens.
+The credential table accepts ciphertext and envelope-encryption metadata only. Meta Page tokens are encrypted with AES-256-GCM before storage; plaintext social tokens are never stored in PostgreSQL or desktop SQLite.
 
 ## Meta OAuth configuration (new)
 
