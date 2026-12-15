@@ -2,7 +2,7 @@ import {
   createCipheriv, createHash, createHmac, randomBytes, timingSafeEqual,
 } from "node:crypto";
 import pg from "pg";
-import { createSupabaseAdminClient } from "../db.js";
+import { deviceUserFromRequest } from "./device-auth.js";
 
 const { Pool } = pg;
 const GRAPH_VERSION = process.env.META_GRAPH_VERSION || "v22.0";
@@ -96,12 +96,7 @@ function bearer(request) {
 }
 
 async function authenticatedUser(request) {
-  const accessToken = bearer(request);
-  if (!accessToken) return null;
-  const supabase = createSupabaseAdminClient();
-  const { data, error } = await supabase.auth.getUser(accessToken);
-  if (error || !data?.user?.email) return null;
-  return data.user;
+  return deviceUserFromRequest(request);
 }
 
 async function graph(path, accessToken) {
