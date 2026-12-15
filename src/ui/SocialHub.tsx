@@ -1,42 +1,94 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import "./social-hub.css";
 
-type Client = { id: string; name: string; category: string };
-type Draft = { id: number; client: string; caption: string; channels: string[]; createdAt: string };
+type Client = { id: number; name: string; category: string; draft_count?: number };
+type Draft = { id: number; client_id: number; caption: string; channels: string[]; status: string; created_at: string; updated_at: string };
 
-const initialClients: Client[] = [
-  { id: "pioneer", name: "Pioneer Billing", category: "Healthcare · USA" },
-  { id: "alfajar", name: "Alfajar Travel", category: "Travel · UK" },
-  { id: "madcraves", name: "MadCraves", category: "Agency brand" },
-];
 const platforms = ["Facebook", "Instagram", "TikTok", "YouTube", "LinkedIn", "X", "Pinterest"];
 
 export default function SocialHub() {
-  const [clients, setClients] = useState(initialClients);
-  const [clientId, setClientId] = useState("pioneer");
+  const [clients, setClients] = useState<Client[]>([]);
+  const [clientId, setClientId] = useState<number | null>(null);
   const [newClient, setNewClient] = useState("");
   const [caption, setCaption] = useState("");
   const [selected, setSelected] = useState<string[]>(["Facebook", "Instagram", "LinkedIn"]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [category, setCategory] = useState("");
   const [tab, setTab] = useState("Overview");
   const activeClient = clients.find((client) => client.id === clientId) || clients[0];
-  const clientDrafts = useMemo(() => drafts.filter((draft) => draft.client === clientId), [drafts, clientId]);
+  const clientDrafts = useMemo(() => drafts.filter((draft) => draft.client_id === clientId), [drafts, clientId]);
+  const refreshClients = useCallback(async (preferredId?: number) => {
+    const rows = await window.studio.listSocialClients();
+    setClients(rows);
+    setClientId((current) => preferredId && rows.some((item) => item.id === preferredId) ? preferredId : current && rows.some((item) => item.id === current) ? current : rows[0]?.id ?? null);
+  }, []);
+  const refreshDrafts = useCallback(async (id?: number | null) => {
+    if (!id) { setDrafts([]); return; }
+    setDrafts(await window.studio.listSocialDrafts(id));
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    window.studio.listSocialClients().then((rows) => {
+      if (!alive) return;
+      setClients(rows);
+      setClientId(rows[0]?.id ?? null);
+    }).catch((error: any) => setNotice(error?.message || "Unable to load client workspaces.")).finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, []);
+  useEffect(() => { void refreshDrafts(clientId).catch((error: any) => setNotice(error?.message || "Unable to load drafts.")); }, [clientId, refreshDrafts]);
 
-  function addClient(event: React.FormEvent) {
+  async function addClient(event: React.FormEvent) {
     event.preventDefault();
     const name = newClient.trim();
-    if (!name) return;
-    const id = `client-${Date.now()}`;
-    setClients((items) => [...items, { id, name, category: "New client workspace" }]);
-    setClientId(id);
-    setNewClient("");
+    if (!name || saving) return;
+    setSaving(true);
+    setNotice("");
+    try {
+      const created = await window.studio.addSocialClient({ name, category: category.trim() });
+      await refreshClients(Number(created.id));
+      setNewClient("");
+      setCategory("");
+      setNotice("Client workspace saved to this computer.");
+    } catch (error: any) { setNotice(error?.message || "Unable to create client workspace."); }
+    finally { setSaving(false); }
   }
 
-  function saveDraft() {
-    if (!caption.trim() || selected.length === 0) return;
-    setDrafts((items) => [{ id: Date.now(), client: clientId, caption: caption.trim(), channels: selected, createdAt: new Date().toLocaleString() }, ...items]);
-    setCaption("");
-    setTab("Posts & drafts");
+  async function deleteClient() {
+    if (!activeClient || clients.length <= 1) return;
+    if (!window.confirm("Delete this client workspace and its saved Social Hub drafts?")) return;
+    try {
+      await window.studio.deleteSocialClient(activeClient.id);
+      await refreshClients();
+      setNotice("Client workspace and its drafts deleted.");
+    } catch (error: any) { setNotice(error?.message || "Unable to delete client."); }
+  }
+
+  async function saveDraft() {
+    if (!caption.trim() || selected.length === 0 || !clientId || saving) return;
+    setSaving(true);
+    setNotice("");
+    try {
+      await window.studio.saveSocialDraft({ clientId, caption: caption.trim(), channels: selected });
+      setCaption("");
+      await refreshClients(clientId);
+      await refreshDrafts(clientId);
+      setTab("Posts & drafts");
+      setNotice("Draft saved in your AI Content Studio database.");
+    } catch (error: any) { setNotice(error?.message || "Unable to save draft."); }
+    finally { setSaving(false); }
+  }
+
+  async function deleteDraft(id: number) {
+    if (!window.confirm("Delete this saved draft?")) return;
+    try {
+      await window.studio.deleteSocialDraft(id);
+      await refreshDrafts(clientId);
+      await refreshClients(clientId || undefined);
+      setNotice("Draft deleted.");
+    } catch (error: any) { setNotice(error?.message || "Unable to delete draft."); }
   }
 
   return (
