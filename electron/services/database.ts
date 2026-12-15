@@ -893,8 +893,9 @@ export class Database {
         ? Object.fromEntries(Object.entries(rawTargetCaptions as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === "string"))
         : {};
     const save = this.db.transaction(() => {
-      this.db.prepare("UPDATE social_drafts SET caption = ?, channels = ?, status = ?, scheduled_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
-        .run(caption, JSON.stringify(channels), scheduledAt ? "scheduled" : "draft", scheduledAt, id);
+      const mediaIds = this.normalizeSocialMediaIds(input?.mediaIds, clientId);
+      this.db.prepare("UPDATE social_drafts SET caption = ?, channels = ?, status = ?, scheduled_at = ?, media_ids = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+        .run(caption, JSON.stringify(channels), scheduledAt ? "scheduled" : "draft", scheduledAt, JSON.stringify(mediaIds), id);
       this.db.prepare("DELETE FROM social_draft_targets WHERE draft_id = ?").run(id);
       const insertTarget = this.db.prepare("INSERT INTO social_draft_targets (draft_id, platform, caption, status) VALUES (?, ?, ?, 'draft')");
       for (const platform of channels) {
