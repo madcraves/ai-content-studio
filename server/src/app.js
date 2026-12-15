@@ -306,11 +306,15 @@ document.getElementById("check-form").addEventListener("submit", async (event) =
         "users", "agencies", "agency_memberships", "auth_sessions",
         "client_workspaces", "brands", "social_connections",
         "oauth_credentials", "content_posts", "post_targets", "audit_events",
+        "content_folders", "content_items", "content_revisions", "media_assets",
+        "content_item_media", "content_tags", "content_item_tags",
       ];
       const tenantTables = [
         "agencies", "agency_memberships", "client_workspaces", "brands",
         "social_connections", "oauth_credentials", "content_posts",
-        "post_targets", "audit_events",
+        "post_targets", "audit_events", "content_folders", "content_items",
+        "content_revisions", "media_assets", "content_item_media",
+        "content_tags", "content_item_tags",
       ];
       try {
         const tableResult = await pool.query(
