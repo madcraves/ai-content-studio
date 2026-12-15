@@ -59,6 +59,8 @@ export default function SocialHub() {
     return () => { alive = false; };
   }, [clientId]);
 
+  useEffect(() => { setSelectedMediaIds([]); }, [clientId]);
+
   useEffect(() => {
     let alive = true;
     if (!clientId) { setMedia([]); return; }
