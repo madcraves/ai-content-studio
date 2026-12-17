@@ -134,7 +134,10 @@ async function ensureSocialCloudDevice(): Promise<SocialCloudDevice> {
     signal: AbortSignal.timeout(15000),
   });
   const result: any = await response.json().catch(() => ({}));
-  if (!response.ok || !result.device_id) throw new Error(result.error || "Could not securely register this device with MadCraves Social Hub.");
+  if (!response.ok || !result.device_id) {
+    const detail = typeof result.error === "string" && result.error.trim() ? result.error.trim() : typeof result.message === "string" && result.message.trim() ? result.message.trim() : "The server did not return a device_id.";
+    throw new Error("Device registration failed (HTTP " + response.status + "): " + detail);
+  }
   device = { ...device, device_id: result.device_id, user_id: result.user_id };
   saveSocialCloudDevice(device);
   return device;
