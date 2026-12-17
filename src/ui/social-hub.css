@@ -125,3 +125,5 @@
 .social-cloud-login .social-add-client input { min-width: 180px; flex: 1 1 220px; }
 .social-cloud-login small { display: block; margin-top: 10px; color: var(--muted, #718096); }
 .social-connected-account > button { margin-left: auto; }
+
+.social-platform-action{width:100%;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}.social-platform-action:disabled{opacity:.65;cursor:not-allowed}.social-platform-action:not(:disabled):hover{border-color:var(--accent,#7662d8);background:var(--surface-hover,#faf9ff)}
